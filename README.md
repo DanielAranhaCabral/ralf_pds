@@ -2,8 +2,8 @@
 
 Mobile 3D game (in Portuguese) based on a sandal-capture game played as kids at the Residencial Pôr do Sol, Natal/RN.
 
-Built in small steps. Current step: **base game**, a third-person doll that walks, runs and jumps around the condo (4 blocks with parking on the ground floor and 7 floors above, cobblestone patio, gate, court).
+Built in small steps. Current step: **sandal loop (single-player)**. You play Time Azul (base: Bloco A). The red sandal is hidden at a random spot in Bloco D; pick it up, carry it (light beam + alarm), and drop it inside Bloco A to score. The 12 hiding spots (H1–H3 hall, J1–J2 garden, P1–P3 pillars, C1–C2 cars, L1 bin, B1 bike rack) are provisional.
 
-- `index.html`: the game (Three.js from a CDN, no build step). Touch: left side joystick, right side camera, Correr/Pular buttons. Keyboard: WASD/arrows, Shift, Space.
+- `index.html`: the game (Three.js from a CDN, no build step). Touch: left side joystick, right side camera, Correr/Pular/Pegar buttons. Keyboard: WASD/arrows, Shift, Space, E.
 - `mapa.html`: the earlier top-down map blockout.
 - Layout data lives at the top of each script (`LOT`, `GATE`, `BLOCKS`), in meters: x points east (street side), z points south, and the street wall sits at x = 0. Positions are estimated from satellite imagery.

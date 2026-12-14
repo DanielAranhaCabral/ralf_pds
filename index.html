@@ -14,7 +14,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:#efb38a;font:600 16px/
 canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #touch{position:fixed;inset:0;z-index:1}
 #hud{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:2;display:flex;gap:8px;align-items:center;pointer-events:none}
-#hud b{background:var(--navy);color:var(--paper);padding:6px 12px;border-radius:12px;font-size:18px;font-weight:800}
+#hud{flex-wrap:wrap;max-width:calc(100vw - 24px)}
+#score{background:var(--navy);color:var(--paper);padding:6px 12px;border-radius:12px;font-size:17px;font-weight:800}
+#score .b{color:#8fc9f0}#score .r{color:#ff9a8a}#score i{font-style:normal}
+#hud .br{flex-basis:100%;height:0}
+#goal{max-width:100%;background:#14254acc;color:var(--paper);padding:4px 12px;border-radius:12px;font-size:14px}
+#toast{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%) scale(.9);z-index:4;background:var(--navy);color:var(--paper);padding:12px 20px;border-radius:16px;font-size:18px;font-weight:800;text-align:center;max-width:86vw;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+#toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#toast.big{font-size:28px;background:#2d6cdf}
+#flash{position:fixed;inset:0;z-index:1;pointer-events:none}
+#flash.on{animation:fl .9s ease-out 2}
+@keyframes fl{0%{box-shadow:inset 0 0 0 0 #ff4a3a00}30%{box-shadow:inset 0 0 80px 20px #ff4a3acc}100%{box-shadow:inset 0 0 0 0 #ff4a3a00}}
+#act{right:max(18px,env(safe-area-inset-right));bottom:max(122px,calc(env(safe-area-inset-bottom) + 112px));height:56px;min-width:84px;padding:0 16px;border-radius:28px;background:#ffd23f;font-size:17px}
+#act[hidden]{display:none}
 #where{background:#fff8eee6;padding:6px 12px;border-radius:12px;font-size:15px}
 #hint{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:2;background:#14254ae6;color:var(--paper);padding:14px 18px;border-radius:16px;font-size:15px;max-width:min(340px,86vw);text-align:center;pointer-events:none;transition:opacity .5s}
 #hint.off{opacity:0}
@@ -27,17 +39,20 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 .btn:active{transform:scale(.94)}
 .btn:focus-visible{outline:3px solid #8fc9f0;outline-offset:2px}
 #load{position:fixed;inset:0;display:grid;place-items:center;z-index:5;background:#efb38a;font-size:20px;font-weight:800;transition:opacity .4s}
-@media(prefers-reduced-motion:reduce){#hint,#load{transition:none}}
+@media(prefers-reduced-motion:reduce){#hint,#load,#toast{transition:none}#flash.on{animation:none}}
 </style>
 </head>
 <body>
 <div id="load">Carregando o Pôr do Sol…</div>
 <div id="touch"></div>
-<div id="hud"><b>Ralf do PDS</b><span id="where">Portaria</span></div>
-<div id="hint">Arraste do lado esquerdo para andar. Empurre até o fim para correr.<br>Arraste do lado direito para girar a câmera.<br><small>No computador: WASD ou setas, Shift corre, Espaço pula.</small></div>
+<div id="hud"><span id="score"><span class="b">Azul <i id="sb">0</i></span> × <span class="r"><i id="sr">0</i> Vermelho</span></span><span id="where">Pátio</span><i class="br"></i><span id="goal">Ache a sandália vermelha no Bloco D e traga para o Bloco A</span></div>
+<div id="flash"></div>
+<div id="toast" role="status"></div>
+<div id="hint">Arraste do lado esquerdo para andar. Empurre até o fim para correr.<br>Arraste do lado direito para girar a câmera.<br><b>Ache a sandália vermelha no Bloco D e traga para o Bloco A.</b><br><small>No computador: WASD ou setas, Shift corre, Espaço pula, E pega e larga.</small></div>
 <div id="joy"><div id="knob"></div></div>
 <button class="btn" id="run" aria-pressed="false">Correr</button>
 <button class="btn" id="jump">Pular</button>
+<button class="btn" id="act" hidden>Pegar</button>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 await Promise.race([document.fonts.load('800 40px "Baloo 2"').catch(()=>{}),new Promise(r=>setTimeout(r,1500))]);
@@ -254,6 +269,29 @@ for(const c of cars){
   solid(c.x-0.82,c.x+0.82,c.z-0.2*c.dir-1.1,c.z-0.2*c.dir+1.1,0.95,1.55);
 }
 
+// esconderijos (provisórios) e objetos do térreo
+const SPOTS = [['H1',-1.5,1.9],['H2',1.5,-1.9],['H3',2.9,0],['J1',7,1.8],['J2',-7,-1.8],['P1',-13.7,6.7],
+  ['P2',6.85,-6.7],['P3',13.7,6.2],['C1',-3.45,5.4],['C2',10.25,-5.4],['L1',13.4,1.6],['B1',-13.3,-0.4]];
+const wheelGeo = new THREE.TorusGeometry(0.32,0.035,6,16);
+for(const b of BLOCKS){
+  box(1.2,1.1,0.9,'#2f7d4a',b.x+12.4,0,b.z+1.6);
+  box(1.26,0.08,0.96,'#24603a',b.x+12.4,1.1,b.z+1.6,{solid:false});
+  for(const s of [1,-1]){
+    box(2.4,0.5,0.7,'#b9b2a6',b.x+s*7,0,b.z+s*2.4);
+    box(2.2,0.35,0.5,'#4f8a3c',b.x+s*7,0.5,b.z+s*2.4,{solid:false});
+  }
+  box(2.8,0.06,0.06,'#555555',b.x-12.4,0.7,b.z-1.8,{solid:false});
+  solid(b.x-13.7,b.x-11.1,b.z-2.6,b.z-1,0,0.9);
+  for(let i=0;i<3;i++){
+    const bx = b.x-13.3+i*0.9, bz = b.z-1.8;
+    box(0.05,0.06,1.1,CAR_COLORS[(i*3+b.id.charCodeAt(0))%CAR_COLORS.length],bx,0.62,bz,{solid:false});
+    for(const dz of [-0.55,0.55]){
+      const w = new THREE.Mesh(wheelGeo,mat('#1a1a1a'));
+      w.position.set(bx,0.35,bz+dz); w.rotation.y = Math.PI/2; w.castShadow = true; scene.add(w);
+    }
+  }
+}
+
 // quadra e área coberta
 flat(COURT.w+4,COURT.d+4,'#6fa58a',COURT.x,COURT.z,0.02);
 flat(COURT.w,COURT.d,'#3f8f6b',COURT.x,COURT.z,0.03);
@@ -310,10 +348,102 @@ function makeDoll(shirt){
 }
 const doll = makeDoll('#2d6cdf');
 
+// sandálias
+function makeSandal(color){
+  const g = new THREE.Group();
+  const sole = new THREE.Mesh(new THREE.BoxGeometry(0.11,0.03,0.27),mat(color));
+  sole.position.y = 0.015; g.add(sole);
+  for(const s of [1,-1]){
+    const st = new THREE.Mesh(new THREE.BoxGeometry(0.015,0.025,0.13),mat('#ffffff'));
+    st.position.set(s*0.03,0.04,0.02); st.rotation.y = s*0.45; g.add(st);
+  }
+  g.scale.setScalar(1.4);
+  return g;
+}
+const blockById = id => BLOCKS.find(b=>b.id===id);
+const sandals = {
+  blue:{name:'azul',home:'A',mesh:makeSandal('#2d6cdf'),spot:null},
+  red:{name:'vermelha',home:'D',mesh:makeSandal('#d94a3a'),spot:null},
+};
+function hide(sd){
+  const b = blockById(sd.home);
+  let sp; do sp = SPOTS[Math.random()*SPOTS.length|0]; while(sp[0]===sd.spot);
+  sd.spot = sp[0];
+  scene.add(sd.mesh);
+  sd.mesh.position.set(b.x+sp[1],0,b.z+sp[2]);
+  sd.mesh.rotation.set(0,Math.random()*Math.PI*2,0);
+}
+hide(sandals.blue); hide(sandals.red);
+const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.6,40,16,1,true),new THREE.MeshBasicMaterial({
+  color:0xff5a4a,transparent:true,opacity:0.35,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));
+beam.position.y = 20; beam.visible = false; doll.g.add(beam);
+const glow = new THREE.PointLight(0xff4a3a,0,9); glow.position.y = 1.2; doll.g.add(glow);
+let carrying = null, near = null, busy = false, ownWarned = 0;
+const score = {blue:0,red:0};
+const inBlock = (id,x,z) => {const b = blockById(id); return Math.abs(x-b.x)<BW/2 && Math.abs(z-b.z)<BD/2};
+
+let ac;
+function audio(){
+  if(!ac){try{ac = new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  if(ac && ac.state==='suspended') ac.resume();
+  return ac;
+}
+function tone(f0,f1,t0,dur,type='square',vol=0.1){
+  const a = audio(); if(!a) return;
+  const o = a.createOscillator(), g = a.createGain(), t = a.currentTime+t0;
+  o.type = type; o.frequency.setValueAtTime(f0,t); o.frequency.linearRampToValueAtTime(f1,t+dur);
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t+dur+0.02);
+}
+const siren = () => {for(let i=0;i<3;i++){tone(660,990,i*0.36,0.18);tone(990,660,i*0.36+0.18,0.18)}};
+const cheer = () => [523,659,784,1047].forEach((f,i)=>tone(f,f,i*0.12,0.28,'triangle',0.16));
+let toastT;
+function toast(t,big){
+  const el = $('toast'); el.textContent = t; el.className = big ? 'on big' : 'on';
+  clearTimeout(toastT); toastT = setTimeout(()=>{el.className = ''},2600);
+}
+function flash(){const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on')}
+const goal = t => {$('goal').textContent = t};
+
+function pick(){
+  const sd = sandals.red;
+  carrying = sd;
+  doll.armR.add(sd.mesh);
+  sd.mesh.position.set(0,-0.62,0.08); sd.mesh.rotation.set(-Math.PI/2,0,0);
+  beam.visible = true; glow.intensity = 6;
+  toast('Você pegou a sandália vermelha!'); flash(); siren();
+  goal('Leve para o Bloco A e largue lá dentro');
+}
+function drop(){
+  const sd = carrying; carrying = null;
+  beam.visible = false; glow.intensity = 0;
+  scene.add(sd.mesh);
+  sd.mesh.position.set(P.x+Math.sin(P.heading)*0.35,P.y,P.z+Math.cos(P.heading)*0.35);
+  sd.mesh.rotation.set(0,P.heading,0);
+  if(inBlock('A',P.x,P.z)){
+    score.blue++; $('sb').textContent = score.blue;
+    toast('Ponto do Time Azul!',true); cheer();
+    goal('Ponto! A sandália vermelha vai ser escondida de novo');
+    busy = true;
+    setTimeout(()=>{
+      hide(sd); busy = false;
+      toast('A sandália vermelha foi escondida de novo no Bloco D');
+      goal('Ache a sandália vermelha no Bloco D e traga para o Bloco A');
+    },2800);
+  }else{
+    toast('Sandália largada');
+    goal('Pegue a sandália de novo e leve para o Bloco A');
+  }
+}
+function act(){
+  if(busy) return;
+  if(carrying) drop(); else if(near) pick();
+}
+
 // estado do jogador
-const P = {x:-13,y:0,z:43,vx:0,vz:0,vy:0,ground:true,r:0.3,h:1.72,heading:-Math.PI/2,air:0};
+const P = {x:-61.4,y:0,z:18,vx:0,vz:0,vy:0,ground:true,r:0.3,h:1.72,heading:0,air:0};
 const WALK = 3.2, RUN = 7.2, JUMP_V = 6.6, GRAV = 20;
-let yaw = Math.PI/2, pitch = 0.32, camD = 6.5, phase = 0, jumpBuf = 0;
+let yaw = Math.PI, pitch = 0.32, camD = 6.5, phase = 0, jumpBuf = 0;
 
 const hits = (c,x,z,r) => x+r>c.x0 && x-r<c.x1 && z+r>c.z0 && z-r<c.z1;
 function moveAxis(ax,d){
@@ -331,6 +461,7 @@ const keys = {};
 addEventListener('keydown',e=>{
   keys[e.code] = true;
   if(e.code==='Space'){jumpBuf = 0.15; e.preventDefault()}
+  if(e.code==='KeyE' && !e.repeat) act();
   firstInput();
 });
 addEventListener('keyup',e=>{keys[e.code] = false});
@@ -370,8 +501,9 @@ const runBtn = $('run');
 let runLock = false;
 runBtn.addEventListener('pointerdown',e=>{e.preventDefault();runLock = !runLock;runBtn.setAttribute('aria-pressed',String(runLock));firstInput()});
 $('jump').addEventListener('pointerdown',e=>{e.preventDefault();jumpBuf = 0.15;firstInput()});
+$('act').addEventListener('pointerdown',e=>{e.preventDefault();firstInput();act()});
 let hinted = false;
-function firstInput(){if(!hinted){hinted = true; setTimeout(()=>$('hint').classList.add('off'),2500)}}
+function firstInput(){audio(); if(!hinted){hinted = true; setTimeout(()=>$('hint').classList.add('off'),2500)}}
 
 function resize(){
   renderer.setSize(innerWidth,innerHeight,false);
@@ -380,7 +512,7 @@ function resize(){
 addEventListener('resize',resize); resize();
 
 function where(){
-  for(const b of BLOCKS) if(Math.abs(P.x-b.x)<BW/2 && Math.abs(P.z-b.z)<BD/2) return 'Bloco '+b.id+' · garagem';
+  for(const b of BLOCKS) if(inBlock(b.id,P.x,P.z)) return 'Bloco '+b.id+(b.id==='A'?' · base Azul':b.id==='D'?' · base Vermelha':' · garagem');
   if(Math.abs(P.x-COURT.x)<COURT.w/2+2 && Math.abs(P.z-COURT.z)<COURT.d/2+2) return 'Quadra';
   if(P.x>0) return 'Rua';
   if(P.x>-7 && P.z>GATE.z0-7 && P.z<GATE.z1+2) return 'Portaria';
@@ -447,6 +579,19 @@ function frame(){
   D.g.position.x = P.x; D.g.position.z = P.z;
   D.g.rotation.y = P.heading;
   D.torso.rotation.x = Math.min(spd/RUN,1)*0.18;
+
+  near = null;
+  if(!carrying && !busy){
+    const r = sandals.red.mesh, b = sandals.blue.mesh;
+    if(r.parent===scene && Math.hypot(r.position.x-P.x,r.position.z-P.z)<1.3 && Math.abs(r.position.y-P.y)<1.2) near = sandals.red;
+    else if(Math.hypot(b.position.x-P.x,b.position.z-P.z)<1.3 && Math.abs(b.position.y-P.y)<1.2 && performance.now()-ownWarned>6000){
+      ownWarned = performance.now(); toast('Essa é a sandália do seu time. Ache a vermelha!');
+    }
+  }
+  const actEl = $('act'), label = carrying ? 'Largar' : near ? 'Pegar' : '';
+  if(actEl.textContent!==label && label) actEl.textContent = label;
+  actEl.hidden = !label;
+  if(carrying) beam.material.opacity = 0.28+Math.sin(performance.now()*0.008)*0.1;
 
   head.set(P.x,P.y+1.45,P.z);
   dir.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
