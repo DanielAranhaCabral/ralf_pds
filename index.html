@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Ralf do PDS</title>
-<meta name="claude:search" content="Jogo 3D de celular em terceira pessoa: um boneco anda, corre e pula por um condomínio com quatro prédios brancos de faixas azul-marinho, garagens com carros embaixo dos blocos e chão de paralelepípedo, num fim de tarde. O objetivo é achar a sandália do time adversário escondida num prédio, carregar com um facho de luz e alarme e largar na sua base para marcar ponto. Joystick na tela, botões de pular, correr e pegar. Pega-bandeira estilo mobile.">
+<meta name="claude:search" content="Jogo 3D de celular em terceira pessoa: um boneco cartunesco com contorno, olhos que piscam e animação procedural (balanço da corrida, inclinação nas curvas, pulo com esticada e amassada na aterrissagem, poeira, comemoração) anda, corre e pula por um condomínio com quatro prédios brancos de faixas azul-marinho, garagens com carros embaixo dos blocos e chão de paralelepípedo, num fim de tarde. O objetivo é achar a sandália do time adversário escondida num prédio, carregar com um facho de luz e alarme e largar na sua base para marcar ponto. Joystick na tela, botões de pular, correr e pegar. Pega-bandeira estilo mobile.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
 <style>
@@ -316,37 +316,73 @@ for(const [x,z,r] of [[21,72,4],[23,92,5],[21,108,4.5],[23,124,4],[22,40,3.5],[2
   t.position.set(x,3+r*0.75,z); t.castShadow = true; scene.add(t);
 }
 
-// boneco
-function makeDoll(shirt){
-  const g = new THREE.Group();
-  const skin = mat('#c68e5f');
-  const part = (w,h,d,m,y,parent=g,x=0,z=0) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(m));
-    mesh.position.set(x,y,z); mesh.castShadow = true; parent.add(mesh); return mesh;
-  };
-  const limb = (x,y) => {const p = new THREE.Group(); p.position.set(x,y,0); g.add(p); return p};
-  const legL = limb(-0.11,0.86), legR = limb(0.11,0.86);
-  for(const l of [legL,legR]){
-    part(0.16,0.34,0.17,'#24314d',-0.16,l);
-    part(0.12,0.46,0.13,'#c68e5f',-0.56,l);
-    part(0.14,0.05,0.27,'#f2c94c',-0.82,l,0,0.04);
-  }
-  const torso = part(0.42,0.56,0.25,shirt,1.13);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15,16,12),skin);
-  head.position.y = 1.55; head.castShadow = true; g.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.155,16,8,0,Math.PI*2,0,Math.PI*0.55),mat('#2a1d14'));
-  hair.position.y = 1.56; hair.rotation.x = -0.25; g.add(hair);
-  part(0.05,0.03,0.02,'#2a1d14',1.57,g,-0.05,0.145);
-  part(0.05,0.03,0.02,'#2a1d14',1.57,g,0.05,0.145);
-  const armL = limb(-0.28,1.37), armR = limb(0.28,1.37);
-  for(const a of [armL,armR]){
-    part(0.13,0.2,0.14,shirt,-0.1,a);
-    part(0.1,0.42,0.11,'#c68e5f',-0.38,a);
-  }
-  scene.add(g);
-  return {g,legL,legR,armL,armR,torso};
+// boneco (rig procedural, estilo toon)
+const grad = new THREE.DataTexture(new Uint8Array([95,95,95,255,175,175,175,255,255,255,255,255]),3,1);
+grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
+const TOON = {};
+const toon = c => TOON[c] ||= new THREE.MeshToonMaterial({color:c,gradientMap:grad});
+const inkMat = new THREE.ShaderMaterial({side:THREE.BackSide,
+  vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position+normal*0.012,1.);}',
+  fragmentShader:'void main(){gl_FragColor=vec4(.09,.07,.1,1.);}'});
+const cap = (r,l) => new THREE.CapsuleGeometry(r,l,4,12);
+const sph = (r,w=16,h=12) => new THREE.SphereGeometry(r,w,h);
+const joint = (parent,x=0,y=0,z=0) => {const g = new THREE.Group(); g.position.set(x,y,z); parent.add(g); return g};
+function piece(geo,color,parent,x=0,y=0,z=0,sx=1,sy=1,sz=1,ink=true){
+  const m = new THREE.Mesh(geo,toon(color));
+  m.position.set(x,y,z); m.scale.set(sx,sy,sz); m.castShadow = true;
+  if(ink) m.add(new THREE.Mesh(geo,inkMat));
+  parent.add(m); return m;
 }
-const doll = makeDoll('#2d6cdf');
+function makeDoll(look={}){
+  const {skin='#c68e5f',hair='#2a1d14',shirt='#2d6cdf',shorts='#24314d',sandal='#f2c94c'} = look;
+  const root = new THREE.Group(), body = joint(root);
+  const hips = joint(body,0,0.78,0);
+  piece(sph(0.15),shorts,hips,0,0.01,0,1.12,0.78,0.85);
+  const spine = joint(hips,0,0.07,0), chest = joint(spine,0,0.17,0);
+  piece(cap(0.15,0.2),shirt,chest,0,-0.05,0,1.15,1,0.78);
+  const neck = joint(chest,0,0.22,0);
+  piece(cap(0.05,0.05),skin,neck,0,0.02,0,1,1,1,false);
+  const head = joint(neck,0,0.17,0);
+  piece(sph(0.165,22,16),skin,head);
+  piece(new THREE.SphereGeometry(0.176,22,12,0,Math.PI*2,0,Math.PI*0.52),hair,head,0,0.012,-0.012).rotation.x = -0.22;
+  piece(cap(0.042,0.17),hair,head,0,0.105,0.115,1,1,0.8,false).rotation.z = Math.PI/2;
+  for(const s of [-1,1]) piece(sph(0.036,10,8),skin,head,s*0.163,0,0,0.6,1,0.8,false);
+  piece(sph(0.022,10,8),skin,head,0,-0.018,0.165,1,1,1,false);
+  const mouth = piece(new THREE.TorusGeometry(0.034,0.008,6,12,Math.PI),'#5a2a22',head,0,-0.062,0.152,1,1,1,false);
+  mouth.rotation.z = Math.PI;
+  const eyes = [-1,1].map(s=>{
+    const e = joint(head,s*0.06,0.015,0.15);
+    piece(sph(0.026,12,10),'#1a1420',e,0,0,0,1,1.35,0.6,false);
+    piece(sph(0.009,8,6),'#ffffff',e,s*-0.008,0.012,0.014,1,1,1,false);
+    piece(cap(0.009,0.04),hair,head,s*0.06,0.068,0.148,1,1,1,false).rotation.z = Math.PI/2+s*0.15;
+    return e;
+  });
+  const arm = s => {
+    const sh = joint(chest,s*0.2,0.15,0);
+    piece(cap(0.066,0.06),shirt,sh,0,-0.04,0);
+    piece(cap(0.05,0.17),skin,sh,0,-0.14,0);
+    const el = joint(sh,0,-0.27,0);
+    piece(cap(0.046,0.15),skin,el,0,-0.1,0);
+    const hand = joint(el,0,-0.22,0);
+    piece(sph(0.058),skin,hand,0,0,0.005,1,1.1,0.9);
+    return {sh,el,hand};
+  };
+  const leg = s => {
+    const hp = joint(hips,s*0.085,-0.02,0);
+    piece(cap(0.076,0.2),shorts,hp,0,-0.15,0);
+    const kn = joint(hp,0,-0.36,0);
+    piece(cap(0.057,0.24),skin,kn,0,-0.16,0);
+    const an = joint(kn,0,-0.34,0);
+    piece(new THREE.BoxGeometry(0.11,0.025,0.27),sandal,an,0,-0.048,0.045,1,1,1,false);
+    piece(cap(0.042,0.12),skin,an,0,-0.008,0.05,1,0.8,1,false).rotation.x = Math.PI/2;
+    for(const t of [-1,1]) piece(new THREE.BoxGeometry(0.014,0.02,0.1),'#ffffff',an,t*0.03,0.012,0.08,1,1,1,false).rotation.y = t*0.5;
+    return {hp,kn,an};
+  };
+  const D = {root,body,hips,spine,chest,neck,head,eyes,armL:arm(-1),armR:arm(1),legL:leg(-1),legR:leg(1)};
+  scene.add(root);
+  return D;
+}
+const doll = makeDoll({shirt:'#2d6cdf'});
 
 // sandálias
 function makeSandal(color){
@@ -376,8 +412,8 @@ function hide(sd){
 hide(sandals.blue); hide(sandals.red);
 const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.6,40,16,1,true),new THREE.MeshBasicMaterial({
   color:0xff5a4a,transparent:true,opacity:0.35,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));
-beam.position.y = 20; beam.visible = false; doll.g.add(beam);
-const glow = new THREE.PointLight(0xff4a3a,0,9); glow.position.y = 1.2; doll.g.add(glow);
+beam.position.y = 20; beam.visible = false; doll.root.add(beam);
+const glow = new THREE.PointLight(0xff4a3a,0,9); glow.position.y = 1.2; doll.root.add(glow);
 let carrying = null, near = null, busy = false, ownWarned = 0;
 const score = {blue:0,red:0};
 const inBlock = (id,x,z) => {const b = blockById(id); return Math.abs(x-b.x)<BW/2 && Math.abs(z-b.z)<BD/2};
@@ -408,8 +444,8 @@ const goal = t => {$('goal').textContent = t};
 function pick(){
   const sd = sandals.red;
   carrying = sd;
-  doll.armR.add(sd.mesh);
-  sd.mesh.position.set(0,-0.62,0.08); sd.mesh.rotation.set(-Math.PI/2,0,0);
+  doll.armR.hand.add(sd.mesh);
+  sd.mesh.position.set(0,-0.1,0.02); sd.mesh.rotation.set(Math.PI/2,0,0);
   beam.visible = true; glow.intensity = 6;
   toast('Você pegou a sandália vermelha!'); flash(); siren();
   goal('Leve para o Bloco A e largue lá dentro');
@@ -422,7 +458,7 @@ function drop(){
   sd.mesh.rotation.set(0,P.heading,0);
   if(inBlock('A',P.x,P.z)){
     score.blue++; $('sb').textContent = score.blue;
-    toast('Ponto do Time Azul!',true); cheer();
+    toast('Ponto do Time Azul!',true); cheer(); A.cel = 1.8;
     goal('Ponto! A sandália vermelha vai ser escondida de novo');
     busy = true;
     setTimeout(()=>{
@@ -443,7 +479,7 @@ function act(){
 // estado do jogador
 const P = {x:-61.4,y:0,z:18,vx:0,vz:0,vy:0,ground:true,r:0.3,h:1.72,heading:0,air:0};
 const WALK = 3.2, RUN = 7.2, JUMP_V = 6.6, GRAV = 20;
-let yaw = Math.PI, pitch = 0.32, camD = 6.5, phase = 0, jumpBuf = 0;
+let yaw = Math.PI, pitch = 0.32, camD = 6.5, jumpBuf = 0;
 
 const hits = (c,x,z,r) => x+r>c.x0 && x-r<c.x1 && z+r>c.z0 && z-r<c.z1;
 function moveAxis(ax,d){
@@ -454,6 +490,116 @@ function moveAxis(ax,d){
     if(ax==='x') P.x = d>0 ? c.x0-P.r-1e-3 : c.x1+P.r+1e-3;
     else P.z = d>0 ? c.z0-P.r-1e-3 : c.z1+P.r+1e-3;
   }
+}
+
+// animação
+const clamp01 = v => v<0 ? 0 : v>1 ? 1 : v;
+const lerp = (a,b,t) => a+(b-a)*t;
+const A = {phase:0,t:0,land:0,sq:1,sqV:0,g:1,wc:0,cel:0,turn:0,prevH:P.heading,blinkT:2.5,blink:0,
+  lookGoal:0,lookT:3,vyPrev:0,wasGround:true,step:0,fov:60};
+function aim(o,x,y,z,k){o.rotation.x += (x-o.rotation.x)*k; o.rotation.y += (y-o.rotation.y)*k; o.rotation.z += (z-o.rotation.z)*k}
+const dustGeo = new THREE.IcosahedronGeometry(0.1,0);
+const dust = Array.from({length:30},()=>{
+  const m = new THREE.Mesh(dustGeo,new THREE.MeshLambertMaterial({color:'#dccdb4',transparent:true,opacity:0,depthWrite:false}));
+  m.visible = false; scene.add(m); return {m,life:0,max:1,vx:0,vy:0,vz:0};
+});
+let dustI = 0;
+const wp = new THREE.Vector3();
+function puff(x,y,z,n,spread){
+  for(let i=0;i<n;i++){
+    const d = dust[dustI++%dust.length], a = Math.random()*Math.PI*2, v = spread*(0.5+Math.random());
+    d.m.position.set(x,y+0.05,z); d.vx = Math.cos(a)*v; d.vz = Math.sin(a)*v; d.vy = 0.3+Math.random()*0.5;
+    d.life = d.max = 0.5+Math.random()*0.35; d.m.visible = true;
+  }
+}
+function updateDust(dt){
+  for(const d of dust){
+    if(d.life<=0) continue;
+    d.life -= dt;
+    if(d.life<=0){d.m.visible = false; continue}
+    const f = d.life/d.max;
+    d.m.position.x += d.vx*dt; d.m.position.y += d.vy*dt; d.m.position.z += d.vz*dt;
+    d.vx *= 0.94; d.vz *= 0.94;
+    d.m.scale.setScalar(0.5+(1-f)*1.5); d.m.material.opacity = 0.5*f;
+  }
+}
+function animate(dt){
+  const D = doll; A.t += dt;
+  const spd = Math.hypot(P.vx,P.vz);
+  const wW = clamp01(spd/WALK), wR = clamp01((spd-WALK)/(RUN-WALK)), idle = 1-wW;
+  A.phase += dt*Math.PI*2*spd/(1.5+wR*1.1);
+  let dh = P.heading-A.prevH; dh = Math.atan2(Math.sin(dh),Math.cos(dh)); A.prevH = P.heading;
+  A.turn += (dh/Math.max(dt,1e-3)-A.turn)*Math.min(1,dt*6);
+  A.g += ((P.ground?1:0)-A.g)*Math.min(1,dt*(P.ground?22:10));
+  A.wc += ((carrying?1:0)-A.wc)*Math.min(1,dt*8);
+  A.cel = Math.max(0,A.cel-dt);
+  const cel = Math.min(1,A.cel*2);
+
+  if(!P.ground && A.wasGround && P.vy>3){
+    A.sq = 1.2; A.sqV = 0; tone(360,660,0,0.12,'sine',0.07); puff(P.x,P.y,P.z,4,0.7);
+  }
+  if(P.ground && !A.wasGround){
+    const imp = clamp01(-A.vyPrev/11);
+    A.land = Math.max(A.land,imp); A.sq = 1-0.24*imp; A.sqV = 0;
+    if(imp>0.3){puff(P.x,P.y,P.z,8,1.6); tone(150,55,0,0.14,'sine',0.25*imp)}
+  }
+  A.wasGround = P.ground; A.vyPrev = P.vy;
+  A.land *= Math.exp(-dt*6);
+  const sqGoal = P.ground ? 1 : 1+Math.min(0.08,Math.abs(P.vy)*0.012);
+  A.sqV += ((sqGoal-A.sq)*220-A.sqV*16)*dt; A.sq += A.sqV*dt;
+  const sxz = 1/Math.sqrt(A.sq);
+  D.body.scale.set(sxz,A.sq,sxz);
+
+  const g = A.g, air = 1-g, fall = clamp01(-P.vy/6), land = A.land;
+  const s = Math.sin(A.phase), c2 = Math.cos(2*A.phase), br = Math.sin(A.t*2.4);
+  const k = 1-Math.exp(-dt*24), kh = 1-Math.exp(-dt*7);
+
+  D.hips.position.y = 0.78+g*(wW*(1-wR)*0.025*c2-wR*(0.045*c2+0.04))+idle*0.005*br-0.15*land+cel*Math.abs(Math.sin(A.t*9))*0.14;
+  D.hips.position.x = idle*g*Math.sin(A.t*0.7)*0.012;
+  aim(D.hips,0,g*s*0.13*wW,g*s*0.045*wW*(1-wR),k);
+  const bank = Math.max(-0.35,Math.min(0.35,-A.turn*spd*0.018));
+  D.body.rotation.z += (bank-D.body.rotation.z)*k;
+  const lean = g*(0.05*wW+0.2*wR)+0.2*land+air*0.08-cel*0.12;
+  aim(D.spine,lean,0,0,k);
+  aim(D.chest,0.025*br*idle,-g*s*(0.12*wW+0.1*wR),0,k);
+
+  A.lookT -= dt;
+  if(A.lookT<0){A.lookT = 2+Math.random()*4; A.lookGoal = (Math.random()-0.5)*1.1}
+  const lookY = idle*g*A.lookGoal*(1-cel)+Math.max(-0.5,Math.min(0.5,A.turn*0.12));
+  aim(D.head,-lean*0.7+g*wR*0.05*c2-0.2*cel,lookY,0,kh);
+  A.blinkT -= dt;
+  if(A.blinkT<0){A.blink = 0.12; A.blinkT = 2+Math.random()*3.5}
+  A.blink = Math.max(0,A.blink-dt);
+  for(const e of D.eyes) e.scale.y = A.blink>0 ? 0.15 : 1;
+
+  for(const [L,p,side] of [[D.legL,A.phase,-1],[D.legR,A.phase+Math.PI,1]]){
+    const sp = Math.sin(p), cp = Math.cos(p);
+    const thG = -sp*wW*(0.42+0.45*wR)-wR*0.12;
+    const knG = wW*(0.1+Math.max(0,cp)*(0.55+0.95*wR))+wR*0.2*Math.max(0,-cp);
+    const lead = side<0;
+    const thA = lerp(lead?-1.1:-0.25,lead?-0.45:-0.1,fall), knA = lerp(lead?1.6:0.7,lead?0.6:0.35,fall);
+    const th = g*thG+air*thA-0.75*land, kn = g*knG+air*knA+1.4*land;
+    const an = g*-(th+kn)*0.85+air*0.35;
+    aim(L.hp,th,0,side*(0.04+0.05*air),k); aim(L.kn,kn,0,0,k); aim(L.an,an,0,0,k);
+  }
+  for(const [M,side] of [[D.armL,-1],[D.armR,1]]){
+    const sw = side<0 ? s : -s;
+    let x = g*(sw*wW*(0.38+0.4*wR)-wR*0.15+idle*0.035*Math.sin(A.t*1.3+side))
+          +air*lerp(-2.4,-1.0,fall)-0.6*land;
+    let z = g*side*(0.1+0.06*wR)+air*side*lerp(0.45,1.25+Math.sin(A.t*18+side)*0.15,fall)+side*0.5*land;
+    let el = g*-(0.12+0.25*wW+1.15*wR+wW*0.25*Math.max(0,-sw))+air*-0.35;
+    if(side>0){x = lerp(x,-2.85,A.wc); z = lerp(z,0.2,A.wc); el = lerp(el,-0.2,A.wc)}
+    x = lerp(x,-2.9+Math.sin(A.t*12+side)*0.15,cel); z = lerp(z,side*0.35,cel); el = lerp(el,-0.25,cel);
+    aim(M.sh,x,0,z,k); aim(M.el,el,0,0,k);
+  }
+
+  const step = Math.floor(A.phase/Math.PI);
+  if(step!==A.step){
+    A.step = step;
+    if(P.ground && wR>0.4){(step%2 ? D.legR : D.legL).an.getWorldPosition(wp); puff(wp.x,P.y,wp.z,2,0.45)}
+  }
+  updateDust(dt);
+  A.fov += (60+7*wR-A.fov)*Math.min(1,dt*4);
 }
 
 // controles
@@ -521,6 +667,7 @@ function where(){
 let lastWhere = '';
 
 const ray = new THREE.Raycaster(), head = new THREE.Vector3(), dir = new THREE.Vector3();
+let focusY = P.y+1.45;
 const clock = new THREE.Clock();
 function frame(){
   const dt = Math.min(clock.getDelta(),0.05);
@@ -560,25 +707,9 @@ function frame(){
     let d = want-P.heading; d = Math.atan2(Math.sin(d),Math.cos(d));
     P.heading += d*Math.min(1,dt*12);
   }
-  phase += dt*spd*2.3;
-  const amp = Math.min(spd/RUN,1)*0.95+(spd>0.2?0.2:0);
-  const D = doll;
-  if(P.ground){
-    const s = Math.sin(phase);
-    D.legL.rotation.x = s*amp; D.legR.rotation.x = -s*amp;
-    D.armL.rotation.x = -s*amp*0.85; D.armR.rotation.x = s*amp*0.85;
-    D.armL.rotation.z = D.armR.rotation.z = 0;
-    D.g.rotation.x = 0;
-    D.g.position.y = P.y+Math.abs(Math.cos(phase))*0.06*amp;
-  }else{
-    D.legL.rotation.x = 0.7; D.legR.rotation.x = -0.25;
-    D.armL.rotation.x = D.armR.rotation.x = -2.5;
-    D.armL.rotation.z = -0.3; D.armR.rotation.z = 0.3;
-    D.g.position.y = P.y;
-  }
-  D.g.position.x = P.x; D.g.position.z = P.z;
-  D.g.rotation.y = P.heading;
-  D.torso.rotation.x = Math.min(spd/RUN,1)*0.18;
+  animate(dt);
+  doll.root.position.set(P.x,P.y,P.z);
+  doll.root.rotation.y = P.heading;
 
   near = null;
   if(!carrying && !busy){
@@ -593,7 +724,8 @@ function frame(){
   actEl.hidden = !label;
   if(carrying) beam.material.opacity = 0.28+Math.sin(performance.now()*0.008)*0.1;
 
-  head.set(P.x,P.y+1.45,P.z);
+  head.set(P.x,focusY+=(P.y+1.45-focusY)*Math.min(1,dt*10),P.z);
+  if(Math.abs(cam.fov-A.fov)>0.05){cam.fov = A.fov; cam.updateProjectionMatrix()}
   dir.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
   ray.set(head,dir); ray.far = camD;
   const hit = ray.intersectObjects(occluders,false)[0];

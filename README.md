@@ -4,6 +4,8 @@ Mobile 3D game (in Portuguese) based on a sandal-capture game played as kids at 
 
 Built in small steps. Current step: **sandal loop (single-player)**. You play Time Azul (base: Bloco A). The red sandal is hidden at a random spot in Bloco D; pick it up, carry it (light beam + alarm), and drop it inside Bloco A to score. The 12 hiding spots (H1–H3 hall, J1–J2 garden, P1–P3 pillars, C1–C2 cars, L1 bin, B1 bike rack) are provisional.
 
+The character is a procedural toon rig (cel shading, ink outline, blinking eyes, havaianas) with blended procedural animation: walk/run gait, lean and bank into turns, squash and stretch on jump and landing, dust puffs, carry pose with the sandal overhead, and a celebration when you score.
+
 - `index.html`: the game (Three.js from a CDN, no build step). Touch: left side joystick, right side camera, Correr/Pular/Pegar buttons. Keyboard: WASD/arrows, Shift, Space, E.
 - `mapa.html`: the earlier top-down map blockout.
 - Layout data lives at the top of each script (`LOT`, `GATE`, `BLOCKS`), in meters: x points east (street side), z points south, and the street wall sits at x = 0. Positions are estimated from satellite imagery.
