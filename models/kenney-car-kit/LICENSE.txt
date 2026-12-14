@@ -1,0 +1,6 @@
+Car Kit by Kenney (www.kenney.nl)
+License: Creative Commons Zero, CC0 (http://creativecommons.org/publicdomain/zero/1.0/)
+You can use these models in personal, educational and commercial projects. Credit to Kenney is appreciated but not required.
+
+Files here: sedan, hatchbackSports, suv, suvLuxury, van, truck (GLB).
+Copied from a copy of the Car Kit in github.com/kidscancode/3d_car_sphere (assets/kenney_car_kit).
