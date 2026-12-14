@@ -21,3 +21,17 @@ npm run pack-cars
 
 The car collision boxes are measured from each model, so you can jump onto the bonnet and then the roof. The bikes are built from simple parts in code (frame, spoked wheels, seat, handlebar). The Car Kit has no bicycle.
 
+## Buildings and life
+
+The blocks follow the real photos: white tile facades, navy tile corner columns and window strips, grey balcony stacks with dark railings, split AC units and white-framed small windows. The gate has the navy tiled "Cond. Por do Sol" sign, white tile pillars and the 978 plate.
+
+The condo has people moving around (all built in code, same toon style as the player):
+
+- 6 residents walking around and out through the gate to the street. Three of them walk dogs on a leash. The dogs bark when you get close.
+- 2 kids playing tag (pega-pega). When one is caught, they swap roles.
+- 2 kids kicking a ball at the court. You can kick the ball too.
+- The doorman at the gate, who waves when you arrive.
+- 2 cars driving on the street. They stop and honk if you stand in front of them.
+
+People walk along a fixed network of paths (`NODES`/`EDGES` in `index.html`) that stays clear of buildings and cars. Static boxes are merged by colour, and outlines/shadows are only drawn for characters within 30 m, to keep the phone frame rate up.
+
