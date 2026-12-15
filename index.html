@@ -882,7 +882,8 @@ if(KIDS){
   const [{GLTFLoader},{MeshoptDecoder},{clone:skClone}] = await Promise.all([
     import('three/addons/loaders/GLTFLoader.js'),import('three/addons/libs/meshopt_decoder.module.js'),import('three/addons/utils/SkeletonUtils.js')]);
   const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), TL = new THREE.TextureLoader();
-  const glb = f => L.loadAsync('kids/'+f);
+  // a cópia publicada como artefato traz os modelos embutidos (window.KIDS_DATA, ver tools/make-artifact.sh)
+  const glb = f => window.KIDS_DATA ? L.parseAsync(Uint8Array.from(atob(window.KIDS_DATA[f]),c=>c.charCodeAt(0)).buffer,'') : L.loadAsync('kids/'+f);
   const tex = (f,srgb=true) => {const t = TL.load('kids/'+f); t.flipY = false; if(srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t};
   const HAIRS = ['simpleparted','buzzed','long','buns'];
   const [m,f,an,...hs] = await Promise.all([glb('kid_m.glb'),glb('kid_f.glb'),glb('anims.glb'),...HAIRS.map(h=>glb('hair_'+h+'.glb'))]);
