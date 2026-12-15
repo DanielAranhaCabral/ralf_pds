@@ -10,6 +10,7 @@ Animation is procedural: legs use IK so the planted foot stays still on the grou
 
 - `index.html`: the game (Three.js from a CDN, no build step). Touch: left side joystick, right side camera, Correr/Pular/Pegar buttons. Keyboard: WASD/arrows, Shift, Space, E.
 - `mapa.html`: the earlier top-down map blockout.
+- `teste.html`: realistic test version. Same game with `REAL = true`: photo textures (CC0 from Poly Haven, in `tex/`: cobblestones, sidewalk, grass, plaster) with relief and roughness maps, physically based materials lit by the sunset sky, filmic tone mapping, glossy windows, tile relief and rain stains on the facades, shinier car paint. The kids keep their cartoon look. Regenerate it with `sh tools/make-teste.sh` after editing `index.html`.
 - Layout data lives at the top of each script (`LOT`, `GATE`, `BLOCKS`), in meters: x points east (street side), z points south, and the street wall sits at x = 0. Positions are estimated from satellite imagery.
 
 ## Cars and bikes
