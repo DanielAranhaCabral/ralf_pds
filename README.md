@@ -2,7 +2,7 @@
 
 Mobile 3D game (in Portuguese) based on a sandal-capture game played as kids at the Residencial Pôr do Sol, Natal/RN.
 
-Built in small steps. Current step: **sandal loop (single-player)**. You play Time Azul (base: Bloco A). The red sandal is hidden at a random spot in Bloco D; pick it up, carry it (light beam + alarm), and drop it inside Bloco A to score. The 12 hiding spots (H1–H3 hall, J1–J2 garden, P1–P3 pillars, C1–C2 cars, L1 bin, B1 bike rack) are provisional.
+Built in small steps. Current step: **match against the red bot team**. You play Time Azul (base: Bloco A) for 4 minutes. Find the red sandal hidden in Bloco D, carry it (light beam + alarm) and drop it inside Bloco A to score. The red team does the same with your sandal.
 
 The character is a procedural toon rig (cel shading, ink outline, blinking eyes, havaianas) with blended procedural animation: walk/run gait, lean and bank into turns, squash and stretch on jump and landing, dust puffs, carry pose with the sandal overhead, and a celebration when you score.
 
@@ -35,3 +35,18 @@ The condo has people moving around (all built in code, same toon style as the pl
 
 People walk along a fixed network of paths (`NODES`/`EDGES` in `index.html`) that stays clear of buildings and cars. Static boxes are merged by colour, and outlines/shadows are only drawn for characters within 30 m, to keep the phone frame rate up.
 
+
+## Match and hiding places
+
+Each block now has a **hall** that crosses it from side to side, with **2 elevators** (doors open when someone gets close), a **lixeira** (green bin with a lid) and a thin **sewer channel** that runs around the building, covered by a grate, with lift-up hatches.
+
+16 hiding spots per block: hall (2), inside each elevator (2), behind pillars (3), next to/between cars (2), bike rack, planter, lixeira and 4 sewer hatches. The lixeira and the hatches hide the sandal from view: walk up and tap **Procurar**.
+
+The red team (all built in code):
+
+- **Caio** and **Bia** search Bloco A's spots one by one (they remember the ones they already checked). If one finds your sandal, an alarm sounds and a blue beam follows them back to Bloco D. If they get there, red scores.
+- **Duda** guards Bloco D and chases you if you carry the red sandal or go into Bloco D.
+
+Tag rules (provisional): whoever carries the other team's sandal can be tagged, and so can anyone inside the other team's block area. A tagged bot goes back to Bloco D and drops your sandal (it is hidden again). If you are tagged, you go back to Bloco A and the red sandal is hidden again.
+
+The bots walk on a path graph made from the patio paths, a ring around each block and the route to each spot, all checked against the colliders when the page loads.
