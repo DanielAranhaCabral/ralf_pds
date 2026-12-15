@@ -40,6 +40,8 @@ People walk along a fixed network of paths (`NODES`/`EDGES` in `index.html`) tha
 
 Each block now has a **hall** that crosses it from side to side, with **2 elevators** (doors open when someone gets close), a **lixeira** (green bin with a lid) and a thin **sewer channel** that runs around the building, covered by a grate, with lift-up hatches.
 
+Each round starts with a **hiding phase** (30 s): you start in Bloco A holding your sandal, blue circles mark the hiding spots, and you tap **Esconder** at one of them. Meanwhile the red team hides theirs in Bloco D, out of your sight. You can't leave Bloco A until the round starts (3 s countdown). After every point both teams hide again in a new round. The match clock only runs during play.
+
 16 hiding spots per block: hall (2), inside each elevator (2), behind pillars (3), next to/between cars (2), bike rack, planter, lixeira and 4 sewer hatches. The lixeira and the hatches hide the sandal from view: walk up and tap **Procurar**.
 
 The red team (all built in code):
