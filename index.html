@@ -31,7 +31,8 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #toast.big.red{background:#d94a3a}
 #tug{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:4;background:#14254ae6;color:var(--paper);padding:10px 16px;border-radius:16px;text-align:center;width:min(340px,46vw);pointer-events:none;font-size:16px}
 #tug small{display:block;margin-top:6px;font-size:13px;opacity:.85}
-#tugBar{position:relative;height:16px;border-radius:8px;background:linear-gradient(90deg,#2d6cdf 0 50%,#d94a3a 50% 100%);margin-top:8px}
+#tugBar{position:relative;height:16px;border-radius:8px;background:linear-gradient(90deg,#2d6cdf,#8a5a9a,#d94a3a);margin:8px 18px 0}
+#tugBar span{position:absolute;top:-2px;font-size:13px;font-weight:900}#tugBar .ta{left:-16px}#tugBar .td{right:-16px}
 #tugMark{position:absolute;top:-5px;width:8px;height:26px;margin-left:-4px;background:#ffd23f;border-radius:4px;left:50%;box-shadow:0 0 0 2px #14254a}
 #offer{position:fixed;left:50%;top:max(64px,calc(env(safe-area-inset-top) + 56px));transform:translateX(-50%);z-index:5;background:var(--paper);color:var(--navy);padding:10px 14px;border-radius:16px;box-shadow:0 4px 16px #0005;width:min(380px,86vw);text-align:center;font-size:15px;font-weight:700}
 #offer div{display:flex;gap:8px;justify-content:center;margin-top:8px}
@@ -73,14 +74,14 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 <ul>
 <li>Cada rodada começa com você escondendo a <b class="b">sua sandália</b> no Bloco A. O Vermelho esconde a dele no Bloco D, sem você ver.</li>
 <li>Ache a <b class="r">sandália vermelha</b> e largue no Bloco A. Seu time: Léo e Nina. Vermelho: Caio, Bia e Duda.</li>
-<li>Quem está no bloco do adversário, ou carrega a sandália dele, pode ser pego. Aí é cabo de guerra: toque rápido em <b>Puxar!</b> Quem perde vai para a cadeia do outro time.</li>
+<li>Chegue perto de alguém do Vermelho e toque em <b>Puxar!</b> Vira cabo de guerra: toque rápido para arrastar até a cadeia do Bloco A. Se ele puxar mais forte, você é arrastado para a cadeia do Bloco D. O Vermelho puxa quem estiver no bloco dele ou com a sandália dele.</li>
 <li>Na cadeia, espere um colega encostar em você ou dê uma dica sobre a sua sandália para sair. Para salvar um colega, encoste nele na cadeia do Bloco D.</li>
 <li>Lixeira e grades do esgoto: chegue perto e toque em <b>Procurar</b>.</li>
 </ul>
 <button class="go" id="start">Começar</button>
 <small>Arraste à esquerda para andar (até o fim corre) e à direita para girar a câmera. No computador: WASD, Shift, Espaço e E.</small>
 </div></div>
-<div id="tug" hidden><b id="tugName">Cabo de guerra!</b><div id="tugBar"><i id="tugMark"></i></div><small>Toque rápido em <b>Puxar!</b> (E no computador)</small></div>
+<div id="tug" hidden><b id="tugName">Cabo de guerra!</b><div id="tugBar"><span class="ta">A</span><i id="tugMark"></i><span class="td">D</span></div><small>Toque rápido em <b>Puxar!</b> (E no computador)</small></div>
 <div id="offer" hidden><span id="offerText"></span><div><button id="offerYes">Aceitar a dica</button><button id="offerNo">Não</button></div></div>
 <div class="panel" id="end" hidden><div class="card">
 <h1 id="endTitle">Fim de jogo</h1>
@@ -819,7 +820,7 @@ const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.6,40,16,1,true),ne
   color:0xff5a4a,transparent:true,opacity:0.35,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));
 beam.position.y = 20; beam.visible = false; doll.root.add(beam);
 const glow = new THREE.PointLight(0xff4a3a,0,9); glow.position.y = 1.2; doll.root.add(glow);
-let carrying = null, near = null, searchSpot = null, busy = false, ownWarned = 0, hold = false, hideAt = null;
+let grabT = null, carrying = null, near = null, searchSpot = null, busy = false, ownWarned = 0, hold = false, hideAt = null;
 const score = {blue:0,red:0};
 const inBlock = (id,x,z) => {const b = blockById(id); return Math.abs(x-b.x)<BW/2 && Math.abs(z-b.z)<BD/2};
 // território: o bloco e a volta dele (até o esgoto)
@@ -887,6 +888,7 @@ function act(){
   if(PL.out>0) return;
   if(performance.now()<actLock) return;
   if(PL.jailed){if(PL.jailT>1.5) giveHint(); return}
+  if(grabT){startTug(PL,grabT); tugTap(); return}
   if(carrying) drop(); else if(near) pick(); else if(searchSpot) search(searchSpot);
 }
 
@@ -1559,52 +1561,88 @@ function tagValid(t,v){
 // cabo de guerra
 const tugs = [];
 let actLock = 0;
-function startTug(t,v){
-  const g = {t,v,m:0,st:0.45+Math.random()*0.3,sv:0.45+Math.random()*0.3};
-  if(!t.isPlayer && !v.isPlayer) g.auto = {dur:2+Math.random()*2,win:Math.random()<0.55};
-  tugs.push(g); t.tug = v.tug = g;
-  for(const a of [t,v]) if(!a.isPlayer){a.spd = 0; a.pull = true; a.crouch = false}
+// cabo de guerra de verdade: os dois são arrastados pelo caminho entre as duas cadeias;
+// quem puxa mais forte leva o outro até a cadeia do seu bloco
+function ropePath(x,z){
+  const way = goal => {const tmp = {x,z,node:null}; return pathTo(tmp,goal).map(q=>q.p)};
+  const toA = way('A:jail'), toD = way('D:jail');
+  if(!toA.length) toA.push(BN['A:jail']);
+  if(!toD.length) toD.push(BN['D:jail']);
+  const raw = [...toD.reverse(),[x,z],...toA], pts = [];
+  for(const q of raw) if(!pts.length || Math.hypot(q[0]-pts[pts.length-1][0],q[1]-pts[pts.length-1][1])>0.05) pts.push(q);
+  const L = [0]; for(let i=1;i<pts.length;i++) L.push(L[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+  let u = 0, bd = 1e9;
+  pts.forEach((q,i)=>{const d = Math.hypot(q[0]-x,q[1]-z); if(d<bd){bd = d; u = L[i]}});
+  return {pts,L,u};
+}
+function ropeAt(r,u){
+  let i = 1; while(i<r.pts.length-1 && r.L[i]<u) i++;
+  const a = r.pts[i-1], b = r.pts[i] || a, seg = Math.max(1e-6,r.L[i]-r.L[i-1]), f = Math.max(0,Math.min(1,(u-r.L[i-1])/seg));
+  const dx = b[0]-a[0], dz = b[1]-a[1], d = Math.hypot(dx,dz) || 1;
+  return {x:a[0]+dx*f,z:a[1]+dz*f,ux:dx/d,uz:dz/d};  // (ux,uz) aponta para o Bloco A
+}
+function startTug(x,y){
+  const a = x.team==='blue' ? x : y, b = a===x ? y : x;
+  const r = ropePath((a.x+b.x)/2,(a.z+b.z)/2);
+  const g = {a,b,r,u:r.u,pp:0,sa:0.5+Math.random()*0.3,sb:0.5+Math.random()*0.3};
+  if(!a.isPlayer && !b.isPlayer && Math.abs(g.sa-g.sb)<0.12) g.sa += g.sa>g.sb ? 0.12 : -0.12;
+  tugs.push(g); a.tug = b.tug = g;
+  for(const n of [a,b]) if(!n.isPlayer){n.pull = true; n.crouch = false; n.path = []; n.node = null}
   tone(300,200,0,0.15,'square',0.07);
-  if(t.isPlayer || v.isPlayer){
-    const o = t.isPlayer ? v : t;
-    $('tugName').textContent = 'Cabo de guerra com '+o.name+'!'; $('tug').hidden = false;
-    P.vx = P.vz = 0;
+  if(a.isPlayer || b.isPlayer){
+    const o = a.isPlayer ? b : a;
+    $('tugName').textContent = 'Cabo de guerra com '+o.name+'! Arraste até o Bloco A'; $('tug').hidden = false;
   }
 }
 function tugTap(){
   const g = PL.tug; if(!g) return;
-  g.m += (g.t===PL ? 1 : -1)*0.18;
+  g.pp += 1/6;
   tone(420+Math.random()*120,380,0,0.05,'square',0.04);
 }
-function endTug(g,taggerWon){
-  tugs.splice(tugs.indexOf(g),1); g.t.tug = g.v.tug = null;
-  if(g.t.isPlayer || g.v.isPlayer){$('tug').hidden = true; actLock = performance.now()+1200}
-  for(const a of [g.t,g.v]) if(!a.isPlayer){
-    a.pull = false; a.node = null; a.target = null;
-    a.path = a.carry ? homeEntry(a) : []; a.state = a.carry ? 'carry' : a.role==='def' ? 'patrol' : 'next';
+function endTug(g,winTeam){
+  tugs.splice(tugs.indexOf(g),1); g.a.tug = g.b.tug = null;
+  if(g.a.isPlayer || g.b.isPlayer){$('tug').hidden = true; actLock = performance.now()+1200}
+  const win = winTeam==='blue' ? g.a : g.b, lose = win===g.a ? g.b : g.a;
+  const c = ropeAt(g.r,g.u);
+  win.x = c.x; win.z = c.z; win.grace = 1.5;
+  for(const n of [g.a,g.b]) if(!n.isPlayer){
+    n.pull = false; n.node = null; n.target = null; n.spd = 0;
+    n.path = n.carry ? homeEntry(n) : []; n.state = n.carry ? 'carry' : n.role==='def' ? 'patrol' : 'next';
   }
-  if(taggerWon){sendToJail(g.v,g.t.team); g.t.grace = 1}
-  else{
-    g.v.grace = 2.5; g.t.out = 1.5;
-    toast(who(g.v)+(g.v.isPlayer?' escapou de ':' escapou de ')+(g.t.isPlayer?'você':g.t.name)+'!');
-    if(g.v.isPlayer) tone(660,990,0,0.15,'sine',0.08);
-  }
+  if(win.isPlayer){P.vx = P.vz = 0; tone(784,1046,0,0.2,'triangle',0.1)}
+  sendToJail(lose,winTeam);
 }
 function updateTugs(dt){
   for(const g of tugs.slice()){
-    if(g.auto) g.m += ((g.auto.win?1:-1)/g.auto.dur+(Math.random()-0.5)*1.5)*dt;
-    else{
-      if(!g.t.isPlayer) g.m += g.st*dt*(0.6+Math.random()*0.8);
-      if(!g.v.isPlayer) g.m -= g.sv*dt*(0.6+Math.random()*0.8);
+    const fa = g.a.isPlayer ? g.pp : g.sa*(0.8+Math.random()*0.4);
+    const fb = g.b.isPlayer ? g.pp : g.sb*(0.8+Math.random()*0.4);
+    g.pp *= Math.exp(-dt);
+    let net = Math.max(-1,Math.min(1,fa-fb));
+    if(!g.a.isPlayer && !g.b.isPlayer) net = Math.sign(g.sa-g.sb)*Math.max(Math.abs(net),0.5);
+    const v = net*4;
+    g.u = Math.max(0,Math.min(g.r.L[g.r.L.length-1],g.u+v*dt));
+    const c = ropeAt(g.r,g.u);
+    const pos = [[g.a,c.x+c.ux*0.42,c.z+c.uz*0.42],[g.b,c.x-c.ux*0.42,c.z-c.uz*0.42]];
+    for(const [n,x,z] of pos){
+      const o = n===g.a ? g.b : g.a, h = Math.atan2(o.x-x,o.z-z);
+      if(n.isPlayer){P.vx = (x-P.x)/Math.max(dt,1e-3); P.vz = (z-P.z)/Math.max(dt,1e-3); P.x = x; P.z = z; P.y = 0; P.heading = h}
+      else{n.x = x; n.z = z; n.spd = Math.abs(v); n.heading = h}
     }
-    if(g.t.isPlayer || g.v.isPlayer){
-      const o = g.t.isPlayer ? g.v : g.t;
-      P.heading = Math.atan2(o.x-P.x,o.z-P.z); P.vx = P.vz = 0;
-      const blueAdv = g.t.team==='blue' ? g.m : -g.m;
-      $('tugMark').style.left = (50-Math.max(-1,Math.min(1,blueAdv))*46)+'%';
+    if(g.a.isPlayer || g.b.isPlayer){
+      const L = g.r.L[g.r.L.length-1];
+      $('tugMark').style.left = (100*(1-g.u/L))+'%';
     }
-    if(g.m>=1 || g.m<=-1) endTug(g,g.m>=1);
+    if(g.u>=g.r.L[g.r.L.length-1]-0.05) endTug(g,'blue');
+    else if(g.u<=0.05) endTug(g,'red');
   }
+}
+function grabTarget(){
+  if(!match.on || match.phase!=='play' || PL.jailed || PL.tug || PL.out>0 || P.y>1.2) return null;
+  let best = null, bd = 1.5;
+  for(const n of bots) if(n.team!=='blue' && !n.jailed && !n.tug && n.grace<=0){
+    const d = Math.hypot(n.x-P.x,n.z-P.z); if(d<bd){bd = d; best = n}
+  }
+  return best;
 }
 // cérebro dos robôs
 function chaseMove(n,tx,tz,sp,dt){
@@ -1622,7 +1660,7 @@ function chaseMove(n,tx,tz,sp,dt){
 }
 function updateBot(n,dt){
   n.grace -= dt;
-  if(n.tug){const o = n.tug.t===n ? n.tug.v : n.tug.t; turnTo(n,Math.atan2(o.x-n.x,o.z-n.z),dt); n.spd *= Math.exp(-dt*10); return}
+  if(n.tug) return;  // posição e direção vêm do cabo de guerra
   if(n.jailed){
     n.spd *= Math.exp(-dt*8); n.jailT += dt;
     [n.x,n.z] = jailPos(n.jailed,n.slot);
@@ -1725,6 +1763,7 @@ function contacts(){
       }
       continue;
     }
+    if(a.isPlayer || b.isPlayer){const bot = a.isPlayer ? b : a; if(tagValid(bot,PL)) startTug(bot,PL); continue}
     if(tagValid(a,b)) startTug(a,b); else if(tagValid(b,a)) startTug(b,a);
   }
 }
@@ -1985,6 +2024,7 @@ function frame(){
 
   near = null; searchSpot = null;
   hideAt = match.on && match.phase==='hide' && hold ? nearestHideSpot() : null;
+  grabT = performance.now()<actLock ? null : grabTarget();
   if(match.on && match.phase==='play' && !carrying && !busy && !PL.jailed && !PL.tug){
     const r = sandals.red, b = sandals.blue;
     if(!r.holder && r.mesh.visible && Math.hypot(r.mesh.position.x-P.x,r.mesh.position.z-P.z)<1.3 && Math.abs(r.mesh.position.y-P.y)<1.2) near = r;
@@ -1996,7 +2036,7 @@ function frame(){
     }
   }
   updateMatch(dt);
-  const actEl = $('act'), label = !match.on ? '' : PL.tug ? 'Puxar!' : PL.jailed && match.phase==='play' ? (PL.jailT>1.5 ? 'Dar dica' : '') : hideAt ? 'Esconder' : carrying ? 'Largar' : near ? 'Pegar' : searchSpot ? 'Procurar' : '';
+  const actEl = $('act'), label = !match.on ? '' : PL.tug ? 'Puxar!' : PL.jailed && match.phase==='play' ? (PL.jailT>1.5 ? 'Dar dica' : '') : hideAt ? 'Esconder' : grabT ? 'Puxar!' : carrying ? 'Largar' : near ? 'Pegar' : searchSpot ? 'Procurar' : '';
   if(actEl.textContent!==label && label) actEl.textContent = label;
   actEl.hidden = !label;
   if(carrying) beam.material.opacity = 0.28+Math.sin(performance.now()*0.008)*0.1;

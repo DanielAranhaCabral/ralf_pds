@@ -49,7 +49,8 @@ Teams (all built in code): **Time Azul** is you plus **Léo** (searches Bloco D)
 Tagging and jail:
 
 - You can be caught if you are inside the other team's block area or carrying their sandal.
-- A catch starts a **cabo de guerra** (tug of war): tap **Puxar!** fast (E on a computer). Whoever loses goes to the **cadeia** (jail) of the other team; if the one caught wins, they escape and the catcher is stunned for a moment. Bot against bot is decided in 2–4 s.
+- Get within about 1.5 m of a red player, anywhere, and tap **Puxar!** to grab them. The red team grabs you only when you are in their block area or carrying their sandal.
+- A grab is a real **cabo de guerra** (tug of war): the two are dragged along the walking paths between the two jails. Tap **Puxar!** fast (E on a computer) to pull toward the Bloco A jail; the bar shows how close each jail is. Whoever is dragged into the other team's jail stays there. Between two bots the stronger one wins.
 - The jail is a painted area with a sign next to the west door of each hall. A carrier sent to jail drops the sandal, and it goes back to its hiding spot.
 - A teammate frees you by sneaking in and touching you (they can be caught there too). Léo comes to rescue you or Nina; Caio or Bia rescue their teammates.
 - You can also leave by tapping **Dar dica**: the red team learns what kind of spot your sandal is in ("no esgoto", "atrás do pilar"…) and lets you go. Red prisoners in your jail sometimes offer a hint about the red sandal; accept it and they go free. A blue bot left in jail long enough gives a hint to the red team.
