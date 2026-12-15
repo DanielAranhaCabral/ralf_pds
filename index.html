@@ -120,6 +120,8 @@ const COURT = {x:-10.5,z:116,w:16,d:20};
 
 // versão de teste realista: o arquivo teste.html é esta página com REAL = true (ver tools/make-teste.sh)
 const REAL = false;
+// segunda versão de teste: crianças realistas com animações de captura de movimento (teste2.html)
+const KIDS = false;
 const LMat = REAL ? THREE.MeshStandardMaterial : THREE.MeshLambertMaterial;
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
@@ -874,6 +876,217 @@ const MOUTH = {
   o:new THREE.CircleGeometry(0.024,14).scale(1,1.35,1),
   teeth:new THREE.PlaneGeometry(0.078,0.026), line:new THREE.PlaneGeometry(0.08,0.005),
 };
+// ===== crianças realistas (versão de teste teste2.html): modelos e animações de captura de movimento da Quaternius (CC0) =====
+const KA = {};
+if(KIDS){
+  const [{GLTFLoader},{MeshoptDecoder},{clone:skClone}] = await Promise.all([
+    import('three/addons/loaders/GLTFLoader.js'),import('three/addons/libs/meshopt_decoder.module.js'),import('three/addons/utils/SkeletonUtils.js')]);
+  const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), TL = new THREE.TextureLoader();
+  const glb = f => L.loadAsync('kids/'+f);
+  const tex = (f,srgb=true) => {const t = TL.load('kids/'+f); t.flipY = false; if(srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t};
+  const HAIRS = ['simpleparted','buzzed','long','buns'];
+  const [m,f,an,...hs] = await Promise.all([glb('kid_m.glb'),glb('kid_f.glb'),glb('anims.glb'),...HAIRS.map(h=>glb('hair_'+h+'.glb'))]);
+  KA.base = {m,f}; KA.clips = Object.fromEntries(an.animations.map(c=>[c.name,c]));
+  KA.hair = Object.fromEntries(HAIRS.map((h,i)=>[h,hs[i]]));
+  KA.tex = {m:tex('pele_m.jpg'),f:tex('pele_f.jpg'),mn:tex('pele_m_nor.jpg',false),fn:tex('pele_f_nor.jpg',false),
+    h1:tex('cabelo_1.jpg'),h2:tex('cabelo_2.jpg'),eye:tex('olho.jpg')};
+  KA.clone = skClone;
+}
+const KS = 0.74;            // escala do corpo adulto para o de uma criança de uns 10 anos
+const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m1 = new THREE.Matrix4();
+const _a1 = new THREE.Vector3(), _a2 = new THREE.Vector3(), _aq = new THREE.Quaternion(), _aq2 = new THREE.Quaternion();
+// roupa pintada no corpo pelo shader, usando a posição de repouso (metros do modelo adulto, y para cima, frente +z, esquerda +x)
+function kidSkinMat(look,female){
+  const mat = new THREE.MeshStandardMaterial({map:KA.tex[female?'f':'m'],normalMap:KA.tex[female?'fn':'mn'],roughness:0.62,metalness:0});
+  mat.color.set(look.skin).multiplyScalar(1/0.72);
+  const numTex = canvasTex(256,128,(g,w,h)=>{
+    g.clearRect(0,0,w,h); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '900 112px system-ui,sans-serif'; g.fillText(look.num||'',w/2,h/2+8);
+  });
+  const pdsTex = canvasTex(128,64,(g,w,h)=>{g.clearRect(0,0,w,h); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 44px system-ui,sans-serif'; g.fillText('PDS',w/2,h/2+3)});
+  numTex.colorSpace = pdsTex.colorSpace = THREE.NoColorSpace;
+  const U = {uShirt:{value:new THREE.Color(look.shirt)},uShorts:{value:new THREE.Color(look.shorts||'#2b2b2b')},uTrim:{value:new THREE.Color(look.trim||'#ffffff')},
+    uNum:{value:numTex},uPds:{value:pdsTex},uSkinInv:{value:new THREE.Color(look.skin).multiplyScalar(1/0.72)}};
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms,U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 bindPos; varying vec3 vB; varying vec3 vBN;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvB = bindPos; vBN = normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>',`#include <common>
+      varying vec3 vB; varying vec3 vBN; uniform vec3 uShirt,uShorts,uTrim,uSkinInv; uniform sampler2D uNum,uPds; float cloth;`)
+      .replace('#include <map_fragment>',`#include <map_fragment>
+      float ax = abs(vB.x), y = vB.y;
+      float collar = 1.455+ax*0.55;
+      float shirt = step(0.985,y)*step(y,collar)*step(ax,0.405);
+      float shorts = step(0.66,y)*step(y,0.985)*step(ax,0.3);
+      cloth = max(shirt,shorts);
+      vec3 cl = shirt>0.5 ? uShirt : uShorts;
+      float trim = shirt*(step(0.375,ax)+step(collar-0.018,y)*step(ax,0.2));
+      trim = max(trim,shorts*step(0.185,ax)*step(ax,0.205));
+      if(shirt>0.5 && vBN.z<-0.25 && ax<0.16 && y>1.1 && y<1.4) trim = max(trim,texture2D(uNum,vec2((0.16-vB.x)/0.32,(y-1.1)/0.3)).a);
+      if(shirt>0.5 && vBN.z>0.3 && vB.x>-0.16 && vB.x<-0.04 && y>1.31 && y<1.37) trim = max(trim,texture2D(uPds,vec2((-0.04-vB.x)/-0.12+1.0,(y-1.31)/0.06)).a);
+      cl = mix(cl,uTrim,clamp(trim,0.,1.));
+      float sh = dot(diffuseColor.rgb,vec3(0.333))/dot(uSkinInv*0.72,vec3(0.333));
+      diffuseColor.rgb = mix(diffuseColor.rgb,cl*mix(1.0,clamp(sh,0.75,1.1),0.5),cloth);`)
+      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal = normalize(mix(normal,nonPerturbedNormal,cloth));')
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor,0.9,cloth);');
+  };
+  return mat;
+}
+// prende um objeto a um osso como se estivesse na posição p (em metros do modelo) na pose de repouso
+function attachAtBind(bone,obj,p,rot){
+  bone.updateWorldMatrix(true,false);
+  const M = new THREE.Matrix4().compose(new THREE.Vector3(...p),rot||new THREE.Quaternion(),new THREE.Vector3(1,1,1));
+  M.premultiply(_m1.copy(bone.matrixWorld).invert());
+  M.decompose(obj.position,obj.quaternion,obj.scale);
+  bone.add(obj);
+}
+const HAVAIANA = (()=>{
+  const sole = new THREE.BoxGeometry(0.1,0.022,0.27), top = new THREE.BoxGeometry(0.096,0.008,0.262).translate(0,0.015,0);
+  const strap = (s) => new THREE.CylinderGeometry(0.007,0.007,0.11,5).rotateZ(Math.PI/2).rotateY(s*0.6).translate(s*0.028,0.03,0.07);
+  return {sole,top,straps:mergeGeometries([strap(1),strap(-1),new THREE.SphereGeometry(0.012,6,4).translate(0,0.03,0.11)])};
+})();
+function makeKid(look){
+  const female = /curly|pony|buns/.test(look.style||'');
+  const src = KA.base[female?'f':'m'];
+  const model = KA.clone(src.scene), root = new THREE.Group();
+  const bones = {}; model.traverse(o=>{if(o.isBone) bones[o.name] = o});
+  const skinM = kidSkinMat(look,female), eyeM = new THREE.MeshStandardMaterial({map:KA.tex.eye,roughness:0.2});
+  const hairM = new THREE.MeshStandardMaterial({map:KA.tex.h1,roughness:0.75,color:new THREE.Color(look.hair).multiplyScalar(1/0.6)});
+  const meshes = [];
+  let body = null;
+  model.traverse(o=>{
+    if(!o.isSkinnedMesh) return;
+    const name = o.material.name;
+    o.material = /Superhero/.test(name) ? skinM : /Eyes/.test(name) ? eyeM : hairM;
+    if(/Superhero/.test(name)) body = o;
+    o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; meshes.push(o);
+  });
+  // posição de repouso de cada vértice (para a roupa no shader)
+  model.updateMatrixWorld(true); body.skeleton.update();
+  const pos = body.geometry.attributes.position, bp = new Float32Array(pos.count*3), v = new THREE.Vector3();
+  let fx0 = 9, fx1 = -9, fz0 = 9, fz1 = -9;
+  for(let i=0;i<pos.count;i++){
+    v.fromBufferAttribute(pos,i); body.applyBoneTransform(i,v); v.applyMatrix4(_m1.copy(body.matrixWorld).invert()); v.toArray(bp,i*3);
+    if(v.y<0.035 && v.x>0.03){fx0 = Math.min(fx0,v.x); fx1 = Math.max(fx1,v.x); fz0 = Math.min(fz0,v.z); fz1 = Math.max(fz1,v.z)}
+  }
+  body.geometry = body.geometry.clone(); body.geometry.setAttribute('bindPos',new THREE.BufferAttribute(bp,3));
+  // cabelo: malha própria presa ao esqueleto desta criança
+  const style = look.style||'short';
+  const hk = style==='buzz' ? 'buzzed' : style==='buns' ? 'buns' : style==='curly'||style==='pony' ? 'long' : look.hat ? 'buzzed' : 'simpleparted';
+  KA.hair[hk].scene.traverse(o=>{
+    if(!o.isSkinnedMesh) return;
+    const hm = new THREE.SkinnedMesh(o.geometry,new THREE.MeshStandardMaterial({map:hk==='long'||hk==='buns'?KA.tex.h2:KA.tex.h1,roughness:0.7,
+      color:new THREE.Color(look.hair).multiplyScalar(1/0.6)}));
+    hm.bind(new THREE.Skeleton(o.skeleton.bones.map(b=>bones[b.name]),o.skeleton.boneInverses),o.bindMatrix);
+    hm.castShadow = true; hm.frustumCulled = false; body.parent.add(hm); meshes.push(hm);
+  });
+  // havaianas e boné presos aos ossos
+  const solid = c => new THREE.MeshLambertMaterial({color:c});
+  const fcx = (fx0+fx1)/2, fcz = (fz0+fz1)/2, flen = (fz1-fz0)/0.25;
+  for(const s of [1,-1]){
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(HAVAIANA.sole,solid('#f4f1ea')),new THREE.Mesh(HAVAIANA.top,solid(look.sandal||'#f2c94c')),new THREE.Mesh(HAVAIANA.straps,solid(look.sandal||'#f2c94c')));
+    g.scale.setScalar(flen); g.children.forEach(c=>{c.castShadow = true});
+    attachAtBind(bones[s>0?'foot_l':'foot_r'],g,[s*fcx,-0.006,fcz]);
+  }
+  if(look.hat){
+    const cap = new THREE.Group(), cm = solid(look.hat);
+    cap.add(new THREE.Mesh(new THREE.SphereGeometry(0.112,18,10,0,Math.PI*2,0,Math.PI*0.5).scale(1,0.95,1.08),cm));
+    cap.add(new THREE.Mesh(new THREE.BoxGeometry(0.17,0.012,0.11).translate(0,0,0.105),cm));
+    if(look.hatBack) cap.rotation.y = Math.PI;
+    const holder = new THREE.Group(); holder.add(cap); attachAtBind(bones.Head,holder,[0,1.715,-0.005]);
+    holder.rotation.x += -0.12;
+  }
+  // mãos: ponto de encaixe com os mesmos eixos da mão do boneco antigo (para a sandália carregada)
+  const hand = s => {
+    const g = new THREE.Group();
+    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+      new THREE.Vector3(0,-s,0),new THREE.Vector3(s,0,0),new THREE.Vector3(0,0,1)));
+    attachAtBind(bones[s>0?'hand_r':'hand_l'],g,[-s*0.78,1.45,-0.06],q);
+    return g;
+  };
+  const sc = KS*(look.scale||1);
+  const handR = hand(1), handL = hand(-1);
+  bones.Head.scale.setScalar(1.3);
+  handR.scale.multiplyScalar(1/sc); handL.scale.multiplyScalar(1/sc);
+  model.scale.setScalar(sc); model.position.y = 0.022*flen*sc;
+  root.add(model); scene.add(root);
+  const mixer = new THREE.AnimationMixer(model), acts = {};
+  for(const [k,c] of Object.entries(KA.clips)){const a = mixer.clipAction(c); a.timeScale = 0; acts[k] = {a,t:0,w:0,on:false}}
+  return {real:true,root,body:model,model,bones,mixer,acts,ph:Math.random(),hitT:9,lungeT:9,
+    armR:{hand:handR},armL:{hand:handL},legL:{an:bones.foot_l},legR:{an:bones.foot_r},
+    near:true,lod:{inks:[],bodies:meshes},extras:[]};
+}
+// gira um osso (na hora) para o seu comprimento apontar na direção d do mundo
+function aimBone(bone,child,d,w){
+  if(w<=0.001) return;
+  bone.updateWorldMatrix(true,false);
+  bone.getWorldQuaternion(_aq);
+  const cur = _a1.copy(child.position).normalize().applyQuaternion(_aq);
+  _aq2.setFromUnitVectors(cur,_a2.copy(d).normalize()).multiply(_aq);
+  bone.parent.getWorldQuaternion(_aq).invert();
+  _aq2.premultiply(_aq);
+  bone.quaternion.slerp(_aq2,w);
+  bone.updateWorldMatrix(false,true);
+}
+const LOCO = [['Idle_Loop',0,0],['Walk_Loop',1.2,1.05],['Jog_Fwd_Loop',3.0,1.7],['Sprint_Loop',5.6,2.5]];
+function kidPose(D,s,dt){
+  const A = D.acts, w = {};
+  let rest = 1;
+  const take = (k,x) => {x = Math.max(0,Math.min(1,x))*rest; w[k] = (w[k]||0)+x; rest -= x};
+  // golpes rápidos por cima de tudo
+  if(s.lunge>0 && D.lungeT>0.6){D.lungeT = 0; A.Interact.t = 0.15}
+  D.lungeT += dt; take('Interact',D.lungeT<0.6 ? Math.sin(Math.min(1,D.lungeT/0.6)*Math.PI) : 0);
+  if(s.scared && !D.wasScared){D.hitT = 0; A.Hit_Chest.t = 0}
+  D.wasScared = s.scared; D.hitT += dt;
+  take('Hit_Chest',D.hitT<0.7 ? Math.sin(Math.min(1,D.hitT/0.7)*Math.PI)*0.9 : 0);
+  take('Crouch_Fwd_Loop',s.pl*Math.min(1,s.spd/1.2)); take('Crouch_Idle_Loop',s.pl);
+  take('Crouch_Idle_Loop',s.sit);
+  take('Fixing_Kneeling',s.crouch);
+  take('Dance_Loop',s.cel);
+  take('Jump_Land',s.land*0.8);
+  take('Jump_Loop',1-s.g);
+  // andar/correr: mistura pela velocidade, com o passo preso à distância percorrida (o pé não escorrega)
+  const v = s.spd;
+  let i = 0; while(i<LOCO.length-2 && v>LOCO[i+1][1]) i++;
+  const [ka,va,la] = LOCO[i], [kb,vb,lb] = LOCO[i+1];
+  const u = Math.max(0,Math.min(1,(v-va)/(vb-va)));
+  const stride = i===0 ? lb : la+(lb-la)*u;
+  D.ph = (D.ph+dt*s.spd/stride)%1;
+  if(s.act) take('Idle_Talking_Loop',(1-Math.min(1,v/0.3))*0.9);
+  w[ka] = (w[ka]||0)+rest*(1-u); w[kb] = (w[kb]||0)+rest*u;
+  for(const [k,o] of Object.entries(A)){
+    const goal = w[k]||0;
+    o.w += (goal-o.w)*Math.min(1,dt*12);
+    if(o.w<0.002 && goal===0){if(o.on){o.a.stop(); o.on = false} o.w = 0; continue}
+    if(!o.on){o.a.play(); o.on = true}
+    const dur = o.a.getClip().duration;
+    if(LOCO.some(l=>l[0]===k) && k!=='Idle_Loop') o.t = D.ph*dur;
+    else if(k==='Crouch_Fwd_Loop') o.t = ((o.t-dt*Math.max(0.6,s.spd/0.9))%dur+dur)%dur;
+    else if(/Loop/.test(k)) o.t = (o.t+dt)%dur;
+    else o.t = Math.min(dur-0.01,o.t+dt);
+    o.a.time = o.t; o.a.weight = o.w;
+  }
+  D.mixer.update(0);
+  const B = D.bones;
+  // puxando a corda: tronco para trás, braços esticados para frente
+  if(s.pl>0.01){
+    D.root.updateMatrixWorld(true);
+    _v1.set(0,1,-0.7).applyQuaternion(D.root.quaternion);
+    aimBone(B.spine_01,B.spine_02,_v1,s.pl*0.85); aimBone(B.spine_03,B.neck_01,_v1,s.pl*0.85);
+    _v1.set(0,1,0.25).applyQuaternion(D.root.quaternion); aimBone(B.neck_01,B.Head,_v1,s.pl*0.6);
+    _v1.set(0,-0.1,1).applyQuaternion(D.root.quaternion);
+    for(const sd of ['l','r']){aimBone(B['upperarm_'+sd],B['lowerarm_'+sd],_v1,s.pl); aimBone(B['lowerarm_'+sd],B['hand_'+sd],_v1,s.pl)}
+  }
+  // sandália erguida na mão direita / acenando da cadeia
+  const up = Math.max(s.carry,s.wave);
+  if(up>0.01){
+    D.root.updateMatrixWorld(true);
+    const t = performance.now()/1000;
+    _v2.set(-0.25+s.wave*Math.sin(t*9)*0.5,1,0.1).applyQuaternion(D.root.quaternion);
+    aimBone(B.upperarm_r,B.lowerarm_r,_v2,up); aimBone(B.lowerarm_r,B.hand_r,_v2,up);
+  }
+}
 function jerseyTex(num,ink){
   const t = canvasTex(512,128,(g,w,h)=>{
     g.clearRect(0,0,w,h); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -1006,7 +1219,7 @@ function makeDog(look={}){
   root.scale.setScalar(size); scene.add(root);
   return {root,body,neck,head,tail,legs,lod,near:true};
 }
-const doll = makeDoll({shirt:'#2d6cdf',num:'10',stripe:true});
+const doll = KIDS ? makeKid({skin:'#c68e5f',hair:'#2a1d14',shirt:'#2d6cdf',shorts:'#24314d',sandal:'#f2c94c',num:'10'}) : makeDoll({shirt:'#2d6cdf',num:'10',stripe:true});
 
 // sandálias
 function makeSandal(color){
@@ -1237,6 +1450,8 @@ function animate(dt){
   A.land *= Math.exp(-dt*6);
   const sqGoal = P.ground ? 1 : 1+Math.min(0.08,Math.abs(P.vy)*0.012);
   A.sqV += ((sqGoal-A.sq)*220-A.sqV*16)*dt; A.sq += A.sqV*dt;
+  if(D.real) kidPose(D,{spd,g:A.g,pl,crouch:srch,sit,cel,lunge,scared:A.scared>0,carry:A.wc,wave:0,act:A.act,land:A.land},dt);
+  else {
   const sxz = 1/Math.sqrt(A.sq);
   D.body.scale.set(sxz,A.sq,sxz);
 
@@ -1308,6 +1523,7 @@ function animate(dt){
     aim(M.sh,x,0,z,k); aim(M.el,el,0,0,k);
   }
 
+  }
   const step = Math.floor(A.phase/Math.PI);
   if(step!==A.step){
     A.step = step;
@@ -1525,6 +1741,7 @@ function poseHuman(n,dt){
   const cw = sm('cw',n.crouch), pl = sm('plw',n.pull), sit = sm('sitW',n.jailed && n.wave<=0,4);
   const cel = Math.min(1,n.dance*2), lunge = Math.sin(clamp01(n.lunge/0.35)*Math.PI);
   const shake = pl*Math.sin(n.t*34+n.seed)*0.03, dance = Math.sin(n.t*9);
+  if(D.real){kidPose(D,{spd,g:1,pl,crouch:cw,sit,cel,lunge,scared:n.scared>0,carry:n.carry?1:0,wave,land:0},dt); return}
   let hipY = 0.78-wW*(0.07+0.01*wR)-wW*((1-wR)*0.022*c2+wR*0.04*c2)+idle*0.004*br+cel*Math.abs(dance)*0.09;
   hipY = lerp(hipY,0.62,pl); hipY = lerp(hipY,0.44,cw); hipY = lerp(hipY,0.2,sit);
   D.hips.position.y = hipY;
@@ -1764,7 +1981,7 @@ for(const [name,team,role,look] of [
   ['Nina','blue','def',{skin:'#f0c9a0',hair:'#3b2616',style:'buns',num:'5'}],
 ]){
   const T = TEAMS[team];
-  const n = {D:makeDoll({...look,shirt:T.color,shorts:'#2b2b2b',sandal:T.color,scale:0.97,stripe:true}),name,team,role,
+  const n = {D:(KIDS?makeKid:makeDoll)({...look,shirt:T.color,shorts:'#2b2b2b',sandal:T.color,scale:0.97,stripe:true}),name,team,role,
     x:0,z:0,heading:0,spd:0,phase:Math.random()*6,t:0,seed:Math.random()*6,wait:0,blink:0,blinkT:2,lookX:0,lookY:0,wave:0,kick:0,
     node:null,path:[],state:'idle',out:0,grace:0,carry:null,jailed:null,tug:null,slot:-1,jailT:0,r:0.3};
   n.D.root.add(nameTag(name,T.color));
