@@ -764,6 +764,11 @@ const sph = (r,w=14,h=10) => new THREE.SphereGeometry(r,w,h);
 const joint = (parent,x=0,y=0,z=0) => {const g = new THREE.Group(); g.position.set(x,y,z); parent.add(g); return g};
 // as peças de cada junta viram uma malha só (com cores por vértice): poucos desenhos por boneco
 const toonVC = new THREE.MeshToonMaterial({vertexColors:true,gradientMap:grad});
+// luz de contorno: destaca os bonecos do chão
+toonVC.onBeforeCompile = sh => {
+  sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>',
+    'outgoingLight += vec3(1.0,0.92,0.82)*pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),2.6)*0.28;\n#include <opaque_fragment>');
+};
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _eu = new THREE.Euler(), _v3 = new THREE.Vector3(), _s3 = new THREE.Vector3(), _col = new THREE.Color();
 function rigger(){
   const parts = new Map(), bodies = [], inks = [];
@@ -786,58 +791,116 @@ function rigger(){
   };
   return {add,done};
 }
+// rosto: bocas trocáveis (uma visível por vez)
+const mouthM = new THREE.MeshBasicMaterial({color:'#4a1c1c'}), teethM = new THREE.MeshBasicMaterial({color:'#fbf7ef'});
+const MOUTH = {
+  smile:new THREE.TorusGeometry(0.034,0.008,6,12,Math.PI).rotateZ(Math.PI),
+  sad:new THREE.TorusGeometry(0.03,0.008,6,12,Math.PI).translate(0,-0.026,0),
+  grin:new THREE.CircleGeometry(0.044,16,Math.PI,Math.PI),
+  o:new THREE.CircleGeometry(0.024,14).scale(1,1.35,1),
+  teeth:new THREE.PlaneGeometry(0.078,0.026), line:new THREE.PlaneGeometry(0.08,0.005),
+};
+function jerseyTex(num,ink){
+  const t = canvasTex(512,128,(g,w,h)=>{
+    g.clearRect(0,0,w,h); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '900 96px system-ui,sans-serif'; g.fillText(num,w/2,h/2+6);
+    g.font = '900 38px system-ui,sans-serif';
+    for(const x of [0,w]) g.fillText('PDS',x,h/2);
+  });
+  return t;
+}
 function makeDoll(look={}){
-  const {skin='#c68e5f',hair='#2a1d14',shirt='#2d6cdf',shorts='#24314d',sandal='#f2c94c',pants=null,longHair=false,hat=null,scale=1} = look;
+  const {skin='#c68e5f',hair='#2a1d14',shirt='#2d6cdf',shorts='#24314d',sandal='#f2c94c',pants=null,longHair=false,hat=null,scale=1,
+    num=null,trim='#ffffff',stripe=false,hatBack=false,blush=0.35} = look;
+  const style = look.style || (longHair ? 'long' : 'short');
   const rg = rigger(), add = rg.add;
   const root = new THREE.Group(), body = joint(root);
   const hips = joint(body,0,0.78,0);
   add(sph(0.15),pants||shorts,hips,0,0.01,0,1.12,0.78,0.85);
   const spine = joint(hips,0,0.07,0), chest = joint(spine,0,0.17,0);
   add(cap(0.15,0.2),shirt,chest,0,-0.05,0,1.15,1,0.78);
+  add(new THREE.TorusGeometry(0.068,0.018,6,16),trim,chest,0,0.19,0.005,1.1,1,0.9,false,Math.PI/2);
+  add(new THREE.TorusGeometry(0.15,0.012,6,20),trim,chest,0,-0.255,0,1.15,0.78,1,false,Math.PI/2);
   const neck = joint(chest,0,0.22,0);
   add(cap(0.05,0.05),skin,neck,0,0.02,0,1,1,1,false);
   const head = joint(neck,0,0.17,0);
-  add(sph(0.165,18,14),skin,head);
-  add(new THREE.SphereGeometry(0.176,18,10,0,Math.PI*2,0,Math.PI*0.52),hair,head,0,0.012,-0.012,1,1,1,true,-0.22);
-  add(cap(0.042,0.17),hair,head,0,0.105,0.115,1,1,0.8,false,0,0,Math.PI/2);
-  if(longHair) add(cap(0.13,0.2),hair,head,0,-0.1,-0.075,1.2,1,0.6);
+  head.scale.setScalar(1.1);
+  add(sph(0.165,20,16),skin,head);
+  // cabelo
+  const cut = style==='buzz' ? 0.47 : 0.52;
+  add(new THREE.SphereGeometry(0.176,18,10,0,Math.PI*2,0,Math.PI*cut),hair,head,0,0.012,-0.012,1,1,1,true,-0.22);
+  if(style==='short' || style==='long') add(cap(0.042,0.17),hair,head,0,0.105,0.115,1,1,0.8,false,0,0,Math.PI/2);
+  if(style==='curly') for(let i=0;i<9;i++){const a = i/9*Math.PI*2; add(sph(0.06,10,8),hair,head,Math.cos(a)*0.13,0.12+Math.sin(i*2.3)*0.02,Math.sin(a)*0.12-0.02,1,0.9,1,true)}
+  if(style==='buns') for(const s of [-1,1]) add(sph(0.068,12,10),hair,head,s*0.12,0.15,-0.05,1,1,1,true);
+  let hj = null;
+  if(style==='long' || style==='curly'){hj = joint(head,0,0.02,-0.09); add(cap(0.13,0.18),hair,hj,0,-0.12,0.01,1.2,1,0.6)}
+  if(style==='pony'){hj = joint(head,0,0.09,-0.16); add(sph(0.03,8,6),'#e85d75',hj,0,0,0,1,1,1,false); add(cap(0.05,0.17),hair,hj,0,-0.13,-0.03,1,1,0.8,true,0.25)}
   if(hat){
     add(new THREE.SphereGeometry(0.185,18,10,0,Math.PI*2,0,Math.PI*0.5),hat,head,0,0.035,-0.005);
-    add(new THREE.BoxGeometry(0.24,0.025,0.16),hat,head,0,0.07,0.2,1,1,1,true,-0.15);
+    add(new THREE.BoxGeometry(0.24,0.025,0.16),hat,head,0,0.07,hatBack?-0.2:0.2,1,1,1,true,hatBack?0.15:-0.15);
   }
-  for(const s of [-1,1]) add(sph(0.036,10,8),skin,head,s*0.163,0,0,0.6,1,0.8,false);
+  for(const s of [-1,1]){
+    add(sph(0.036,10,8),skin,head,s*0.163,0,0,0.6,1,0.8,false);
+    if(blush>0) add(sph(0.03,10,8),_col.set(skin).lerp(new THREE.Color('#ff6b6b'),blush).getStyle(),head,s*0.095,-0.038,0.135,1,0.6,0.4,false);
+  }
   add(sph(0.022,10,8),skin,head,0,-0.018,0.165,1,1,1,false);
-  add(new THREE.TorusGeometry(0.034,0.008,6,12,Math.PI),'#5a2a22',head,0,-0.062,0.152,1,1,1,false,0,0,Math.PI);
   const eyes = [-1,1].map(s=>{
     const e = joint(head,s*0.06,0.015,0.15);
-    add(sph(0.026,12,10),'#1a1420',e,0,0,0,1,1.35,0.6,false);
-    add(sph(0.009,8,6),'#ffffff',e,s*-0.008,0.012,0.014,1,1,1,false);
-    add(cap(0.009,0.04),hair,head,s*0.06,0.068,0.148,1,1,1,false,0,0,Math.PI/2+s*0.15);
+    add(sph(0.028,12,10),'#1a1420',e,0,0,0,1,1.35,0.6,false);
+    add(sph(0.01,8,6),'#ffffff',e,s*-0.008,0.013,0.015,1,1,1,false);
     return e;
   });
+  const brows = [-1,1].map(s=>{
+    const bj = joint(head,s*0.062,0.07,0.148);
+    add(cap(0.0095,0.045),hair,bj,0,0,0,1,1,1,false,0,0,Math.PI/2+s*0.12);
+    return bj;
+  });
+  const mouth = new THREE.Group(); mouth.position.set(0,-0.062,0.156); mouth.rotation.x = 0.36; head.add(mouth);
+  const mouths = {
+    smile:new THREE.Mesh(MOUTH.smile,mouthM), sad:new THREE.Mesh(MOUTH.sad,mouthM),
+    grin:new THREE.Mesh(MOUTH.grin,mouthM), o:new THREE.Mesh(MOUTH.o,mouthM), grit:new THREE.Group(),
+  };
+  mouths.smile.position.z = mouths.sad.position.z = -0.004;
+  mouths.grit.add(new THREE.Mesh(MOUTH.teeth,teethM),new THREE.Mesh(MOUTH.line,mouthM)); mouths.grit.children[1].position.z = 0.001;
+  for(const [k,m] of Object.entries(mouths)){m.visible = k==='smile'; mouth.add(m)}
+  // braços e pernas
   const arm = s => {
     const sh = joint(chest,s*0.2,0.15,0);
     add(cap(0.066,0.06),shirt,sh,0,-0.04,0);
+    add(new THREE.TorusGeometry(0.062,0.011,6,14),trim,sh,0,-0.115,0,1,1,1,false,Math.PI/2);
     add(cap(0.05,0.17),skin,sh,0,-0.14,0);
     const el = joint(sh,0,-0.27,0);
     add(cap(0.046,0.15),skin,el,0,-0.1,0);
     const hand = joint(el,0,-0.22,0);
-    add(sph(0.058),skin,hand,0,0,0.005,1,1.1,0.9);
+    add(sph(0.064),skin,hand,0,0,0.005,1,1.1,0.9);
+    add(cap(0.022,0.03),skin,hand,s*-0.045,0.02,0.03,1,1,1,false,0.6,0,s*0.4);
     return {sh,el,hand};
   };
   const leg = s => {
     const hp = joint(hips,s*0.085,-0.02,0);
     add(cap(0.076,0.2),pants||shorts,hp,0,-0.15,0);
+    if(stripe && !pants) add(new THREE.BoxGeometry(0.012,0.22,0.03),trim,hp,s*0.076,-0.14,0,1,1,1,false);
     const kn = joint(hp,0,-0.36,0);
     add(cap(0.057,0.24),pants||skin,kn,0,-0.16,0);
     const an = joint(kn,0,-0.34,0);
-    add(new THREE.BoxGeometry(0.11,0.025,0.27),sandal,an,0,-0.048,0.045,1,1,1,false);
+    // havaianas: sola branca embaixo, cor em cima e a tira em V
+    add(cap(0.056,0.16),'#f4f1ea',an,0,-0.058,0.045,1,1,0.2,false,Math.PI/2);
+    add(cap(0.052,0.155),sandal,an,0,-0.046,0.045,1,1,0.13,false,Math.PI/2);
     add(cap(0.042,0.12),skin,an,0,-0.008,0.05,1,0.8,1,false,Math.PI/2);
-    for(const t of [-1,1]) add(new THREE.BoxGeometry(0.014,0.02,0.1),'#ffffff',an,t*0.03,0.012,0.08,1,1,1,false,0,t*0.5,0);
+    add(sph(0.008,6,4),sandal,an,0,0.016,0.115,1,1,1,false);
+    for(const t of [-1,1]) add(cap(0.007,0.085),sandal,an,t*0.03,0.012,0.075,1,1,1,false,Math.PI/2-0.12,t*0.55,0);
     return {hp,kn,an};
   };
-  const D = {root,body,hips,spine,chest,neck,head,eyes,armL:arm(-1),armR:arm(1),legL:leg(-1),legR:leg(1)};
+  const D = {root,body,hips,spine,chest,neck,head,eyes,brows,mouth,mouths,expr:'smile',hj,armL:arm(-1),armR:arm(1),legL:leg(-1),legR:leg(1),
+    face:{expr:'neutral',bz:0,by:0,sq:1}, hs:{a:0,v:0,z:0,vz:0}};
   D.lod = rg.done(); D.near = true;
+  D.extras = [mouth];
+  if(num){
+    const t = jerseyTex(num,trim);
+    const j = new THREE.Mesh(new THREE.CylinderGeometry(0.153,0.153,0.2,28,1,true).scale(1.15,1,0.78),
+      new THREE.MeshToonMaterial({map:t,gradientMap:grad,alphaTest:0.5}));
+    j.position.y = -0.06; chest.add(j); D.extras.push(j);
+  }
   root.scale.setScalar(scale);
   scene.add(root);
   return D;
@@ -869,7 +932,7 @@ function makeDog(look={}){
   root.scale.setScalar(size); scene.add(root);
   return {root,body,neck,head,tail,legs,lod,near:true};
 }
-const doll = makeDoll({shirt:'#2d6cdf'});
+const doll = makeDoll({shirt:'#2d6cdf',num:'10',stripe:true});
 
 // sandálias
 function makeSandal(color){
@@ -956,6 +1019,7 @@ function drop(){
 }
 function openContainer(cs){cs.t = 1.6}
 function search(cs){
+  A.search = 1.1;
   openContainer(cs);
   const r = sandals.red, bl = sandals.blue;
   if(!r.holder && r.spot===cs.sp && r.home===cs.b.id){r.mesh.position.set(cs.x,0.05,cs.z); pick(); return}
@@ -1022,18 +1086,70 @@ function updateDust(dt){
     d.m.scale.setScalar(0.5+(1-f)*1.5); d.m.material.opacity = 0.5*f;
   }
 }
+// pernas com IK: o pé fica parado no chão enquanto apoia (sem deslizar)
+const THIGH = 0.36, SHIN = 0.34, ANKY = 0.062;
+const clampC = v => v<-1 ? -1 : v>1 ? 1 : v;
+function ikLeg(z,y){
+  const d = Math.min(THIGH+SHIN-0.003,Math.max(0.12,Math.hypot(z,y)));
+  const a = Math.acos(clampC((THIGH*THIGH+d*d-SHIN*SHIN)/(2*THIGH*d)));
+  const kn = Math.PI-Math.acos(clampC((THIGH*THIGH+SHIN*SHIN-d*d)/(2*THIGH*SHIN)));
+  return [-(Math.atan2(z,-y)+a),kn];
+}
+const STRIDE = wR => 1.25+0.9*wR;
+function legPose(u,wW,wR,turnW,H){
+  const duty = lerp(0.58,0.36,wR), stride = Math.min(duty*STRIDE(wR),0.66)*wW;
+  const lift = lerp(0.09,0.2,wR)*Math.max(wW,turnW);
+  let z, y = 0, sw = 0;
+  if(u<duty) z = stride*(0.5-u/duty);
+  else{const f = (u-duty)/(1-duty), e = f*f*(3-2*f); z = stride*(e-0.5); sw = Math.sin(f*Math.PI); y = sw*lift}
+  const [th,kn] = ikLeg(z,ANKY+y-H);
+  return [th,kn,-(th+kn)+0.35*sw*wW];
+}
+const frac = v => v-Math.floor(v);
+// expressões do rosto
+const EXPR = {
+  neutral:{m:'smile',bz:0,by:0,sq:1}, happy:{m:'grin',bz:-0.12,by:0.012,sq:0.62}, effort:{m:'grit',bz:0.38,by:-0.008,sq:0.55},
+  sad:{m:'sad',bz:-0.38,by:0.004,sq:0.85}, scared:{m:'o',bz:-0.32,by:0.016,sq:1.2}, focus:{m:'smile',bz:0.22,by:-0.004,sq:0.88},
+};
+function faceUpdate(D,expr,blink,dt){
+  const e = EXPR[expr] || EXPR.neutral, f = D.face, k = Math.min(1,dt*12);
+  if(D.expr!==e.m){D.mouths[D.expr].visible = false; D.mouths[e.m].visible = true; D.expr = e.m}
+  f.bz += (e.bz-f.bz)*k; f.by += (e.by-f.by)*k; f.sq += (e.sq-f.sq)*k;
+  D.brows.forEach((b,i)=>{b.rotation.z = (i?1:-1)*f.bz; b.position.y = 0.07+f.by});
+  for(const ey of D.eyes) ey.scale.y = (blink?0.15:1)*f.sq;
+}
+// cabelo comprido e rabo de cavalo balançam com mola
+function hairSpring(D,dt,back,side){
+  if(!D.hj) return;
+  const h = D.hs;
+  h.v += ((back-h.a)*70-h.v*9)*dt; h.a += h.v*dt;
+  h.vz += ((side-h.z)*70-h.vz*9)*dt; h.z += h.vz*dt;
+  D.hj.rotation.x = h.a; D.hj.rotation.z = h.z;
+}
+const sstep = v => {v = clamp01(v); return v*v*(3-2*v)};
+function danceSpin(left,total){const p = 1-left/total; return p<0.45 ? sstep(p/0.45)*Math.PI*2 : 0}
 function animate(dt){
   const D = doll; A.t += dt;
   const spd = Math.hypot(P.vx,P.vz);
   const wW = clamp01(spd/WALK), wR = clamp01((spd-WALK)/(RUN-WALK)), idle = 1-wW;
-  A.phase += dt*Math.PI*2*spd/(1.5+wR*1.1);
   let dh = P.heading-A.prevH; dh = Math.atan2(Math.sin(dh),Math.cos(dh)); A.prevH = P.heading;
   A.turn += (dh/Math.max(dt,1e-3)-A.turn)*Math.min(1,dt*6);
+  const turnW = clamp01(Math.abs(A.turn)/3)*idle*A.g;
+  A.phase += dt*Math.PI*2*(spd/STRIDE(wR)+turnW*1.6);
   A.g += ((P.ground?1:0)-A.g)*Math.min(1,dt*(P.ground?22:10));
-  A.wc += (((carrying||hold)?1:0)-A.wc)*Math.min(1,dt*8);
-  A.pl = (A.pl||0)+((PL.tug?1:0)-(A.pl||0))*Math.min(1,dt*8);
-  A.cel = Math.max(0,A.cel-dt);
-  const cel = Math.min(1,A.cel*2);
+  const sm = (key,on,rate=8) => (A[key] = (A[key]||0)+((on?1:0)-(A[key]||0))*Math.min(1,dt*rate));
+  sm('wc',carrying||hold); sm('pl',PL.tug);
+  A.cel = Math.max(0,A.cel-dt); A.lunge = Math.max(0,(A.lunge||0)-dt); A.search = Math.max(0,(A.search||0)-dt); A.scared = Math.max(0,(A.scared||0)-dt);
+  A.jailIdle = PL.jailed && spd<0.3 && !PL.tug ? (A.jailIdle||0)+dt : 0;
+  const pl = A.pl, sit = sm('sitW',A.jailIdle>1.5,4), srch = sm('srW',A.search>0,10);
+  const cel = Math.min(1,A.cel*2), lunge = Math.sin(clamp01(A.lunge/0.35)*Math.PI);
+  // gestos parado: coçar a cabeça, bater o pé, espreguiçar
+  const still = idle*A.g*(1-pl)*(1-sit)*(1-srch)*(1-cel)*(1-A.wc);
+  A.idleT = still>0.95 ? (A.idleT||0)+dt : 0;
+  if(A.idleT>4 && !A.act){A.act = ['scratch','tap','stretch'][Math.random()*3|0]; A.actT = 1.8; A.idleT = 0}
+  if(A.act){A.actT -= dt; if(A.actT<=0 || still<0.9) A.act = null}
+  const actW = A.act ? Math.sin(clamp01(A.actT/1.8)*Math.PI)*1.4 : 0, aw = Math.min(1,actW);
+  const scratch = A.act==='scratch' ? aw : 0, tap = A.act==='tap' ? aw : 0, stretch = A.act==='stretch' ? aw : 0;
 
   if(!P.ground && A.wasGround && P.vy>3){
     A.sq = 1.2; A.sqV = 0; tone(360,660,0,0.12,'sine',0.07); puff(P.x,P.y,P.z,4,0.7);
@@ -1051,46 +1167,70 @@ function animate(dt){
   D.body.scale.set(sxz,A.sq,sxz);
 
   const g = A.g, air = 1-g, fall = clamp01(-P.vy/6), land = A.land;
-  const s = Math.sin(A.phase), c2 = Math.cos(2*A.phase), br = Math.sin(A.t*2.4);
+  const ph = A.phase, cp = Math.cos(ph), c2 = Math.cos(2*ph), br = Math.sin(A.t*2.4);
   const k = 1-Math.exp(-dt*24), kh = 1-Math.exp(-dt*7);
+  const shake = pl*Math.sin(A.t*34)*0.03, dance = Math.sin(A.t*9);
 
-  D.hips.position.y = 0.78+g*(wW*(1-wR)*0.025*c2-wR*(0.045*c2+0.04))+idle*0.005*br-0.15*land+cel*Math.abs(Math.sin(A.t*9))*0.14;
-  D.hips.position.x = idle*g*Math.sin(A.t*0.7)*0.012;
-  aim(D.hips,0,g*s*0.13*wW,g*s*0.045*wW*(1-wR),k);
+  let hipY = 0.78-wW*(0.07+0.01*wR)+g*wW*(-(1-wR)*0.022*c2-wR*0.04*c2)+idle*0.005*br-0.15*land+cel*Math.abs(dance)*0.09;
+  hipY = lerp(hipY,0.62,pl); hipY = lerp(hipY,0.44,srch); hipY = lerp(hipY,0.2,sit);
+  D.hips.position.y = hipY;
+  D.hips.position.x = idle*g*Math.sin(A.t*0.7)*0.012+cel*Math.sin(A.t*4.5)*0.05;
+  aim(D.hips,0,g*cp*0.12*wW,g*cp*0.04*wW*(1-wR)+cel*Math.sin(A.t*4.5)*0.12,k);
   const bank = Math.max(-0.35,Math.min(0.35,-A.turn*spd*0.018));
   D.body.rotation.z += (bank-D.body.rotation.z)*k;
-  const lean = g*(0.05*wW+0.2*wR)+0.2*land+air*0.08-cel*0.12-0.35*A.pl;
+  D.body.rotation.y = A.cel>0 ? danceSpin(A.cel,1.8) : 0;
+  let lean = g*(0.05*wW+0.2*wR)+0.2*land+air*0.08-cel*0.05-0.1*stretch;
+  lean = lerp(lean,-0.45,pl); lean = lerp(lean,0.5,srch); lean = lerp(lean,0.35,sit); lean += lunge*0.45;
   aim(D.spine,lean,0,0,k);
-  aim(D.chest,0.025*br*idle,-g*s*(0.12*wW+0.1*wR),0,k);
+  aim(D.chest,0.025*br*idle+shake,-g*cp*(0.12*wW+0.1*wR),shake*0.5,k);
 
   A.lookT -= dt;
   if(A.lookT<0){A.lookT = 2+Math.random()*4; A.lookGoal = (Math.random()-0.5)*1.1}
-  const lookY = idle*g*A.lookGoal*(1-cel)+Math.max(-0.5,Math.min(0.5,A.turn*0.12));
-  aim(D.head,-lean*0.7+g*wR*0.05*c2-0.2*cel,lookY,0,kh);
+  const lookY = still*A.lookGoal*(1-scratch)+Math.max(-0.5,Math.min(0.5,A.turn*0.12));
+  aim(D.head,-lean*0.7+g*wR*0.05*c2-0.2*cel+0.25*sit+0.15*scratch,lookY,0.12*scratch,kh);
   A.blinkT -= dt;
   if(A.blinkT<0){A.blink = 0.12; A.blinkT = 2+Math.random()*3.5}
   A.blink = Math.max(0,A.blink-dt);
-  for(const e of D.eyes) e.scale.y = A.blink>0 ? 0.15 : 1;
+  const expr = A.cel>0 ? 'happy' : PL.tug ? (A.scared>0 ? 'scared' : 'effort') : PL.jailed ? 'sad' : A.scared>0 ? 'scared'
+    : (carrying||hold) ? 'happy' : wR>0.6 ? 'focus' : 'neutral';
+  faceUpdate(D,expr,A.blink>0,dt);
+  hairSpring(D,dt,0.08+0.25*wW+0.35*wR+air*0.35+0.08*Math.sin(2*ph)*wW-0.2*srch,Math.max(-0.3,Math.min(0.3,-A.turn*0.08)));
 
-  for(const [L,p,side] of [[D.legL,A.phase,-1],[D.legR,A.phase+Math.PI,1]]){
-    const sp = Math.sin(p), cp = Math.cos(p);
-    const thG = -sp*wW*(0.42+0.45*wR)-wR*0.12;
-    const knG = wW*(0.1+Math.max(0,cp)*(0.55+0.95*wR))+wR*0.2*Math.max(0,-cp);
+  const H = hipY-0.02;
+  for(const [L,side] of [[D.legL,-1],[D.legR,1]]){
+    const u = frac(ph/(Math.PI*2)+(side>0?0.5:0));
+    let [th,kn,an] = legPose(u,wW,wR,turnW,H);
     const lead = side<0;
     const thA = lerp(lead?-1.1:-0.25,lead?-0.45:-0.1,fall), knA = lerp(lead?1.6:0.7,lead?0.6:0.35,fall);
-    const th = g*thG+air*thA-0.75*land, kn = g*knG+air*knA+1.4*land;
-    const an = g*-(th+kn)*0.85+air*0.35;
-    aim(L.hp,th,0,side*(0.04+0.05*air),k); aim(L.kn,kn,0,0,k); aim(L.an,an,0,0,k);
+    th = g*th+air*thA; kn = g*kn+air*knA; an = g*an+air*0.35;
+    if(pl>0.01){
+      const [bt,bk] = ikLeg(0.3,ANKY-H), gw = clamp01(spd/2)*0.6;
+      const [gt,gk,ga] = legPose(u,1,0,0,H);
+      th = lerp(th,lerp(bt,gt,gw),pl); kn = lerp(kn,lerp(bk,gk,gw),pl); an = lerp(an,lerp(-(bt+bk)-0.35,ga,gw),pl);
+    }
+    if(srch>0.01){
+      const [kt,kk] = side<0 ? ikLeg(0.3,ANKY-H) : [0.3,1.75];
+      th = lerp(th,kt,srch); kn = lerp(kn,kk,srch); an = lerp(an,side<0 ? -(kt+kk) : 0.5,srch);
+    }
+    if(sit>0.01){th = lerp(th,-2.0,sit); kn = lerp(kn,2.25,sit); an = lerp(an,-0.25,sit)}
+    if(side>0 && tap>0) an += -Math.max(0,Math.sin(A.t*14))*0.4*tap;
+    aim(L.hp,th,0,side*(0.04+0.05*air+0.12*sit),k); aim(L.kn,kn,0,0,k); aim(L.an,an,0,0,k);
   }
   for(const [M,side] of [[D.armL,-1],[D.armR,1]]){
-    const sw = side<0 ? s : -s;
+    const sw = (side<0 ? 1 : -1)*cp;
     let x = g*(sw*wW*(0.38+0.4*wR)-wR*0.15+idle*0.035*Math.sin(A.t*1.3+side))
           +air*lerp(-2.4,-1.0,fall)-0.6*land;
     let z = g*side*(0.1+0.06*wR)+air*side*lerp(0.45,1.25+Math.sin(A.t*18+side)*0.15,fall)+side*0.5*land;
     let el = g*-(0.12+0.25*wW+1.15*wR+wW*0.25*Math.max(0,-sw))+air*-0.35;
     if(side>0){x = lerp(x,-2.85,A.wc); z = lerp(z,0.2,A.wc); el = lerp(el,-0.2,A.wc)}
-    x = lerp(x,-1.45,A.pl); z = lerp(z,side*0.08,A.pl); el = lerp(el,-0.1,A.pl);
-    x = lerp(x,-2.9+Math.sin(A.t*12+side)*0.15,cel); z = lerp(z,side*0.35,cel); el = lerp(el,-0.25,cel);
+    x = lerp(x,-1.45+shake*3,pl); z = lerp(z,side*0.08,pl); el = lerp(el,-0.08,pl);
+    x = lerp(x,-1.55,lunge); el = lerp(el,0,lunge);
+    if(side>0){x = lerp(x,-1.25+Math.sin(A.t*10)*0.15,srch); el = lerp(el,-0.15,srch)}
+    else{x = lerp(x,-0.7,srch); el = lerp(el,-0.9,srch)}
+    x = lerp(x,-0.95,sit); z = lerp(z,-side*0.2,sit); el = lerp(el,-1.35,sit);
+    x = lerp(x,-2.6+Math.sin(A.t*9+side*1.57)*0.5,cel); z = lerp(z,side*0.4,cel); el = lerp(el,-0.3,cel);
+    if(side>0){x = lerp(x,-2.5,scratch); z = lerp(z,0.55,scratch); el = lerp(el,-2.2+Math.sin(A.t*22)*0.15,scratch)}
+    x = lerp(x,-2.9,stretch); z = lerp(z,side*0.3,stretch); el = lerp(el,-0.1,stretch);
     aim(M.sh,x,0,z,k); aim(M.el,el,0,0,k);
   }
 
@@ -1301,37 +1441,65 @@ function poseHuman(n,dt){
   const D = n.D, spd = n.spd;
   n.t += dt;
   const wW = clamp01(spd/2.6), wR = clamp01((spd-3.2)/3), idle = 1-wW;
-  n.phase += dt*Math.PI*2*spd/(1.45+wR*1.1);
-  const s = Math.sin(n.phase), c2 = Math.cos(2*n.phase), br = Math.sin(n.t*2.2+n.seed);
+  n.phase += dt*Math.PI*2*spd/STRIDE(wR);
+  const ph = n.phase, cp = Math.cos(ph), c2 = Math.cos(2*ph), br = Math.sin(n.t*2.2+n.seed);
   const k = 1-Math.exp(-dt*16), kh = 1-Math.exp(-dt*5);
   n.kick = Math.max(0,n.kick-dt); n.wave = Math.max(0,n.wave-dt);
+  n.dance = Math.max(0,(n.dance||0)-dt); n.lunge = Math.max(0,(n.lunge||0)-dt); n.scared = Math.max(0,(n.scared||0)-dt);
   const kick = Math.sin(clamp01(n.kick/0.35)*Math.PI), wave = Math.min(1,n.wave*3);
-  n.cw = (n.cw||0)+((n.crouch?1:0)-(n.cw||0))*Math.min(1,dt*8);
-  const cw = n.cw;
-  D.hips.position.y = 0.78+wW*(1-wR)*0.022*c2-wR*(0.045*c2+0.04)+idle*0.004*br-0.22*cw;
-  aim(D.hips,0,s*0.12*wW,s*0.04*wW*(1-wR),k);
-  aim(D.spine,0.03*wW+0.2*wR+(n.old?0.14:0)+0.55*cw-(n.pull?0.35:0),0,0,k);
-  aim(D.chest,0.02*br*idle,-s*(0.11*wW+0.1*wR),0,k);
-  aim(D.head,n.lookX,n.lookY,0,kh);
+  const sm = (key,on,rate=8) => (n[key] = (n[key]||0)+((on?1:0)-(n[key]||0))*Math.min(1,dt*rate));
+  const cw = sm('cw',n.crouch), pl = sm('plw',n.pull), sit = sm('sitW',n.jailed && n.wave<=0,4);
+  const cel = Math.min(1,n.dance*2), lunge = Math.sin(clamp01(n.lunge/0.35)*Math.PI);
+  const shake = pl*Math.sin(n.t*34+n.seed)*0.03, dance = Math.sin(n.t*9);
+  let hipY = 0.78-wW*(0.07+0.01*wR)-wW*((1-wR)*0.022*c2+wR*0.04*c2)+idle*0.004*br+cel*Math.abs(dance)*0.09;
+  hipY = lerp(hipY,0.62,pl); hipY = lerp(hipY,0.44,cw); hipY = lerp(hipY,0.2,sit);
+  D.hips.position.y = hipY;
+  D.hips.position.x = cel*Math.sin(n.t*4.5)*0.05;
+  aim(D.hips,0,cp*0.12*wW,cp*0.04*wW*(1-wR)+cel*Math.sin(n.t*4.5)*0.12,k);
+  D.body.rotation.y = n.dance>0 ? danceSpin(n.dance,2) : 0;
+  let lean = 0.03*wW+0.2*wR+(n.old?0.14:0);
+  lean = lerp(lean,-0.45,pl); lean = lerp(lean,0.5,cw); lean = lerp(lean,0.35,sit); lean += lunge*0.45;
+  aim(D.spine,lean,0,0,k);
+  aim(D.chest,0.02*br*idle+shake,-cp*(0.11*wW+0.1*wR),shake*0.5,k);
+  aim(D.head,n.lookX+0.25*sit-0.15*cel,n.lookY,0,kh);
   n.blinkT -= dt;
   if(n.blinkT<0){n.blink = 0.12; n.blinkT = 2+Math.random()*3.5}
   n.blink = Math.max(0,n.blink-dt);
-  for(const e of D.eyes) e.scale.y = n.blink>0 ? 0.15 : 1;
-  for(const [L,p,side] of [[D.legL,n.phase,-1],[D.legR,n.phase+Math.PI,1]]){
-    const sp = Math.sin(p), cp = Math.cos(p);
-    let th = -sp*wW*(0.4+0.45*wR)-wR*0.12, kn = wW*(0.1+Math.max(0,cp)*(0.5+0.95*wR))+wR*0.2*Math.max(0,-cp);
+  if(D.near){
+    const expr = cel>0 ? 'happy' : n.pull ? (n.scared>0 ? 'scared' : 'effort') : n.jailed ? 'sad' : n.scared>0 ? 'scared'
+      : n.carry || wave>0 ? 'happy' : n.state==='chase' ? 'focus' : 'neutral';
+    faceUpdate(D,expr,n.blink>0,dt);
+    hairSpring(D,dt,0.08+0.25*wW+0.35*wR+0.08*Math.sin(2*ph)*wW-0.2*cw,0);
+  }
+  const H = hipY-0.02;
+  for(const [L,side] of [[D.legL,-1],[D.legR,1]]){
+    const u = frac(ph/(Math.PI*2)+(side>0?0.5:0));
+    let [th,kn,an] = legPose(u,wW,wR,0,H);
     if(side>0 && kick>0){th = lerp(th,-1.1,kick); kn = lerp(kn,0.15,kick)}
-    th = lerp(th,-0.95,cw); kn = lerp(kn,1.7,cw);
-    aim(L.hp,th,0,side*0.04,k); aim(L.kn,kn,0,0,k); aim(L.an,-(th+kn)*0.85,0,0,k);
+    if(pl>0.01){
+      const [bt,bk] = ikLeg(0.3,ANKY-H), gw = clamp01(spd/2)*0.6;
+      const [gt,gk,ga] = legPose(u,1,0,0,H);
+      th = lerp(th,lerp(bt,gt,gw),pl); kn = lerp(kn,lerp(bk,gk,gw),pl); an = lerp(an,lerp(-(bt+bk)-0.35,ga,gw),pl);
+    }
+    if(cw>0.01){
+      const [kt,kk] = side<0 ? ikLeg(0.3,ANKY-H) : [0.3,1.75];
+      th = lerp(th,kt,cw); kn = lerp(kn,kk,cw); an = lerp(an,side<0 ? -(kt+kk) : 0.5,cw);
+    }
+    if(sit>0.01){th = lerp(th,-2.0,sit); kn = lerp(kn,2.25,sit); an = lerp(an,-0.25,sit)}
+    aim(L.hp,th,0,side*(0.04+0.12*sit),k); aim(L.kn,kn,0,0,k); aim(L.an,an,0,0,k);
   }
   for(const [M,side] of [[D.armL,-1],[D.armR,1]]){
-    const sw = side<0 ? s : -s;
+    const sw = (side<0 ? 1 : -1)*cp;
     let x = sw*wW*(0.36+0.4*wR)-wR*0.15+idle*0.03*Math.sin(n.t*1.3+side), z = side*(0.1+0.06*wR), el = -(0.12+0.22*wW+1.1*wR);
     if(side>0 && n.dog){x = -0.5+sw*0.08*wW; z = 0.12; el = -0.5}
     if(side<0 && n.bag){x = sw*0.12*wW; z = -0.2; el = -0.08}
     if(side>0 && n.carry){x = -2.85; z = 0.2; el = -0.2}
-    if(n.pull){x = -1.45; z = side*0.08; el = -0.1}
-    if(cw>0.01){x = lerp(x,-1.1+Math.sin(n.t*9+side)*0.25,cw); el = lerp(el,-0.3,cw)}
+    x = lerp(x,-1.45+shake*3,pl); z = lerp(z,side*0.08,pl); el = lerp(el,-0.08,pl);
+    x = lerp(x,-1.55,lunge); el = lerp(el,0,lunge);
+    if(side>0){x = lerp(x,-1.25+Math.sin(n.t*10)*0.15,cw); el = lerp(el,-0.15,cw)}
+    else{x = lerp(x,-0.7,cw); el = lerp(el,-0.9,cw)}
+    x = lerp(x,-0.95,sit); z = lerp(z,-side*0.2,sit); el = lerp(el,-1.35,sit);
+    x = lerp(x,-2.6+Math.sin(n.t*9+side*1.57)*0.5,cel); z = lerp(z,side*0.4,cel); el = lerp(el,-0.3,cel);
     if(side>0 && wave>0){x = lerp(x,-2.7,wave); z = lerp(z,0.35+Math.sin(n.t*11)*0.3,wave); el = lerp(el,-0.4,wave)}
     aim(M.sh,x,0,z,k); aim(M.el,el,0,0,k);
   }
@@ -1355,6 +1523,7 @@ function detail(D,d){
   D.near = near;
   for(const m of D.lod.inks) m.visible = near;
   for(const m of D.lod.bodies) m.castShadow = near;
+  if(D.extras) for(const m of D.extras) m.visible = near;
 }
 function updateLife(dt){
   for(const n of walkers) roam(n,dt,n.speed,n.street);
@@ -1514,14 +1683,14 @@ const PL = {isPlayer:true,team:'blue',name:'Você',jailed:null,tug:null,grace:0,
   get x(){return P.x}, set x(v){P.x = v}, get z(){return P.z}, set z(v){P.z = v}};
 const bots = [];
 for(const [name,team,role,look] of [
-  ['Caio','red','atk',{skin:'#c68e5f',hair:'#1d1410'}],
-  ['Bia','red','atk',{skin:'#8d5a3b',hair:'#2a1d14',longHair:true}],
-  ['Duda','red','def',{skin:'#e0b48c',hair:'#6a4a2b',longHair:true}],
-  ['Léo','blue','atk',{skin:'#a8714a',hair:'#20160f'}],
-  ['Nina','blue','def',{skin:'#f0c9a0',hair:'#3b2616',longHair:true}],
+  ['Caio','red','atk',{skin:'#c68e5f',hair:'#1d1410',hat:'#f2f2ef',hatBack:true,num:'9'}],
+  ['Bia','red','atk',{skin:'#8d5a3b',hair:'#2a1d14',style:'curly',num:'11'}],
+  ['Duda','red','def',{skin:'#e0b48c',hair:'#6a4a2b',style:'pony',num:'1'}],
+  ['Léo','blue','atk',{skin:'#a8714a',hair:'#20160f',style:'buzz',num:'7'}],
+  ['Nina','blue','def',{skin:'#f0c9a0',hair:'#3b2616',style:'buns',num:'5'}],
 ]){
   const T = TEAMS[team];
-  const n = {D:makeDoll({...look,shirt:T.color,shorts:'#2b2b2b',sandal:T.color,scale:0.97}),name,team,role,
+  const n = {D:makeDoll({...look,shirt:T.color,shorts:'#2b2b2b',sandal:T.color,scale:0.97,stripe:true}),name,team,role,
     x:0,z:0,heading:0,spd:0,phase:Math.random()*6,t:0,seed:Math.random()*6,wait:0,blink:0,blinkT:2,lookX:0,lookY:0,wave:0,kick:0,
     node:null,path:[],state:'idle',out:0,grace:0,carry:null,jailed:null,tug:null,slot:-1,jailT:0,r:0.3};
   n.D.root.add(nameTag(name,T.color));
@@ -1582,7 +1751,7 @@ function botScore(n){
   const sd = n.carry; n.carry = null; sd.beam.visible = false;
   scene.add(sd.mesh); sd.mesh.position.set(n.x,0,n.z); sd.holder = null;
   score[n.team]++; $(n.team==='blue'?'sb':'sr').textContent = score[n.team];
-  n.wave = 2; n.state = 'next'; n.path = [];
+  n.dance = 2; n.state = 'next'; n.path = [];
   if(n.team==='blue'){toast('Ponto do Time Azul! '+n.name+' trouxe a vermelha.',true); cheer(); A.cel = 1.8}
   else{toast('Ponto do Time Vermelho!','red'); tone(392,330,0,0.3,'triangle',0.12); tone(330,262,0.3,0.45,'triangle',0.12)}
   match.phase = 'pause'; setTimeout(()=>{if(match.on) newRound()},2800);
@@ -1666,6 +1835,8 @@ function ropeAt(r,u){
 }
 // pego dentro do bloco do adversário: vai direto para a cadeia, sem cabo de guerra
 function grab(catcher,target){
+  if(catcher.isPlayer) A.lunge = 0.35; else catcher.lunge = 0.35;
+  if(target.isPlayer) A.scared = 0.7; else target.scared = 0.7;
   if(territory(TEAMS[catcher.team].base,target.x,target.z)){
     catcher.grace = 1;
     if(catcher.isPlayer || target.isPlayer){flash(); actLock = performance.now()+800}
@@ -1781,7 +1952,7 @@ function updateBot(n,dt){
     n.spd *= Math.exp(-dt*8); n.jailT += dt;
     [n.x,n.z] = jailPos(n.jailed,n.slot);
     turnTo(n,Math.PI/2,dt);
-    if(Math.random()<dt*0.3) n.wave = 1;
+    if(Math.random()<dt*0.12) n.wave = 1.6;
     if(n.jailT>n.hintT){
       if(n.team==='red'){if(!offer && sandals.red.spot) makeOffer(n); else n.hintT = n.jailT+5}
       else if(sandals.blue.spot){TEAMS.red.memo.hint = sandals.blue.spot.name; freeFromJail(n,n.name+' deu uma dica para o Vermelho e saiu da cadeia.')}
@@ -1930,7 +2101,7 @@ function hideBlue(sp){
   sd.spot = sp; sd.holder = null; scene.add(sd.mesh); sd.mesh.visible = !sp.c;
   sd.mesh.position.set(a.x+sp.p[0],sp.c?0.05:0,a.z+sp.p[1]); sd.mesh.rotation.set(0,Math.random()*Math.PI*2,0);
   const cs = sp.c && CONTAINERS.find(c=>c.b.id==='A' && c.sp===sp); if(cs) openContainer(cs);
-  match.phase = 'count'; match.ct = 3;
+  match.phase = 'count'; match.ct = 3; A.search = 0.9;
   toast('Sandália escondida '+sp.name+'!'); tone(660,990,0,0.15,'sine',0.08);
 }
 let fenceWarn = 0;

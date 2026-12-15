@@ -4,7 +4,9 @@ Mobile 3D game (in Portuguese) based on a sandal-capture game played as kids at 
 
 Built in small steps. Current step: **match against the red bot team**. You play Time Azul (base: Bloco A) for 4 minutes. Find the red sandal hidden in Bloco D, carry it (light beam + alarm) and drop it inside Bloco A to score. The red team does the same with your sandal.
 
-The character is a procedural toon rig (cel shading, ink outline, blinking eyes, havaianas) with blended procedural animation: walk/run gait, lean and bank into turns, squash and stretch on jump and landing, dust puffs, carry pose with the sandal overhead, and a celebration when you score.
+The characters are procedural toon rigs (cel shading, ink outline, rim light, havaianas with white sole and V strap). Kids have team jerseys (number on the back, "PDS" on the front), collar and sleeve trims, shorts stripes, a slightly bigger head and their own hair style (short, buzz, curly, buns, ponytail, backwards cap). Faces change expression: smile, happy grin, effort with gritted teeth (tug of war), scared "O" (when grabbed), sad (jail) and focused (running, chasing), with moving eyebrows and squinting eyes.
+
+Animation is procedural: legs use IK so the planted foot stays still on the ground while walking and running, feet step when turning in place, long hair and ponytails swing on a spring, squash and stretch on jump and landing, dust puffs. There are poses for the game moments: grab lunge, tug of war (lean back, heels dug in, shaking, stumbling when dragged), kneeling to search or hide, sitting hugging the knees in jail (bots stand up now and then to wave for help), a victory dance with a spin when scoring, and idle gestures (scratching the head, tapping a foot, stretching).
 
 - `index.html`: the game (Three.js from a CDN, no build step). Touch: left side joystick, right side camera, Correr/Pular/Pegar buttons. Keyboard: WASD/arrows, Shift, Space, E.
 - `mapa.html`: the earlier top-down map blockout.
