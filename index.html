@@ -77,7 +77,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 <ul>
 <li>Cada rodada começa com você escondendo a <b class="b">sua sandália</b> no Bloco A. O Vermelho esconde a dele no Bloco D, sem você ver.</li>
 <li>Ache a <b class="r">sandália vermelha</b> e largue no Bloco A. Seu time: Léo e Nina. Vermelho: Caio, Bia e Duda.</li>
-<li>Chegue perto de alguém do Vermelho e toque em <b>Puxar!</b> Vira cabo de guerra: toque rápido para arrastar até a cadeia do Bloco A. Se ele puxar mais forte, você é arrastado para a cadeia do Bloco D. O Vermelho puxa quem estiver no bloco dele ou com a sandália dele.</li>
+<li>Pegou alguém dentro do seu bloco? Vai direto para a cadeia. Fora do bloco, toque em <b>Puxar!</b> perto de alguém do Vermelho e vira cabo de guerra: toque rápido para arrastar até a cadeia do Bloco A. Se ele puxar mais forte, você é arrastado para a cadeia do Bloco D. O Vermelho puxa quem estiver no bloco dele ou com a sandália dele.</li>
 <li>No cabo de guerra, se os dois tocarem em <b>Soltar</b>, todo mundo fica livre de novo.</li>
 <li>Na cadeia, espere um colega encostar em você ou dê uma dica sobre a sua sandália para sair. Para salvar um colega, encoste nele na cadeia do Bloco D.</li>
 <li>Lixeira e grades do esgoto: chegue perto e toque em <b>Procurar</b>.</li>
@@ -893,7 +893,7 @@ function act(){
   if(PL.out>0) return;
   if(performance.now()<actLock) return;
   if(PL.jailed){if(PL.jailT>1.5) giveHint(); return}
-  if(grabT){startTug(PL,grabT); tugTap(); return}
+  if(grabT){const g = grabT; grab(PL,g); if(PL.tug) tugTap(); return}
   if(carrying) drop(); else if(near) pick(); else if(searchSpot) search(searchSpot);
 }
 
@@ -1586,6 +1586,14 @@ function ropeAt(r,u){
   const dx = b[0]-a[0], dz = b[1]-a[1], d = Math.hypot(dx,dz) || 1;
   return {x:a[0]+dx*f,z:a[1]+dz*f,ux:dx/d,uz:dz/d};  // (ux,uz) aponta para o Bloco A
 }
+// pego dentro do bloco do adversário: vai direto para a cadeia, sem cabo de guerra
+function grab(catcher,target){
+  if(territory(TEAMS[catcher.team].base,target.x,target.z)){
+    catcher.grace = 1;
+    if(catcher.isPlayer || target.isPlayer){flash(); actLock = performance.now()+800}
+    sendToJail(target,catcher.team);
+  }else startTug(catcher,target);
+}
 function startTug(x,y){
   const a = x.team==='blue' ? x : y, b = a===x ? y : x;
   const r = ropePath((a.x+b.x)/2,(a.z+b.z)/2);
@@ -1793,8 +1801,8 @@ function contacts(){
       }
       continue;
     }
-    if(a.isPlayer || b.isPlayer){const bot = a.isPlayer ? b : a; if(tagValid(bot,PL)) startTug(bot,PL); continue}
-    if(tagValid(a,b)) startTug(a,b); else if(tagValid(b,a)) startTug(b,a);
+    if(a.isPlayer || b.isPlayer){const bot = a.isPlayer ? b : a; if(tagValid(bot,PL)) grab(bot,PL); continue}
+    if(tagValid(a,b)) grab(a,b); else if(tagValid(b,a)) grab(b,a);
   }
 }
 
@@ -2068,7 +2076,7 @@ function frame(){
     }
   }
   updateMatch(dt);
-  const actEl = $('act'), label = !match.on ? '' : PL.tug ? 'Puxar!' : PL.jailed && match.phase==='play' ? (PL.jailT>1.5 ? 'Dar dica' : '') : hideAt ? 'Esconder' : grabT ? 'Puxar!' : carrying ? 'Largar' : near ? 'Pegar' : searchSpot ? 'Procurar' : '';
+  const actEl = $('act'), label = !match.on ? '' : PL.tug ? 'Puxar!' : PL.jailed && match.phase==='play' ? (PL.jailT>1.5 ? 'Dar dica' : '') : hideAt ? 'Esconder' : grabT ? (territory('A',grabT.x,grabT.z) ? 'Pegar!' : 'Puxar!') : carrying ? 'Largar' : near ? 'Pegar' : searchSpot ? 'Procurar' : '';
   if(actEl.textContent!==label && label) actEl.textContent = label;
   actEl.hidden = !label;
   if(carrying) beam.material.opacity = 0.28+Math.sin(performance.now()*0.008)*0.1;
