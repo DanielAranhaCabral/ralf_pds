@@ -42,7 +42,10 @@ Each block now has a **hall** that crosses it from side to side, with **2 elevat
 
 Each round starts with a **hiding phase** (30 s): you start in Bloco A holding your sandal, blue circles mark the hiding spots, and you tap **Esconder** at one of them. Meanwhile the red team hides theirs in Bloco D, out of your sight. You can't leave Bloco A until the round starts (3 s countdown). After every point both teams hide again in a new round. The match clock only runs during play.
 
-16 hiding spots per block: hall (2), inside each elevator (2), behind pillars (3), next to/between cars (2), bike rack, planter, lixeira and 4 sewer hatches. The lixeira and the hatches hide the sandal from view: walk up and tap **Procurar**.
+25 hiding spots per block:
+
+- Visible (look around): hall (2), behind pillars (3), next to/between cars (2), bike rack, planter, behind the plant pot in the hall, inside each elevator (2).
+- Hidden, need **Procurar** (they open when searched): lixeira, 4 sewer hatches, mailbox in the hall, fire-hose cabinet ("hidrante"), electric meter box on a pillar ("relógio de luz"), under the "BEM-VINDO" doormat, gas cylinder shelter with a grille door, cardboard boxes, under a car (that car is always parked there) and inside a stack of tires.
 
 Teams (all built in code): **Time Azul** is you plus **Léo** (searches Bloco D) and **Nina** (guards Bloco A). **Time Vermelho** is **Caio** and **Bia** (search Bloco A) and **Duda** (guards Bloco D). Searchers remember the spots they already checked. A carrier gets a beam in their team colour.
 

@@ -532,7 +532,7 @@ catch(e){
 const cars = [];
 for(const b of BLOCKS) for(const s of [1,-1]) for(const px of [-13.7,-6.85,0,6.85]) for(const off of [1.85,4.95]){
   if(Math.abs(px+off)<3.3) continue; // o hall passa aqui
-  if(rnd()<0.22) continue;
+  if(rnd()<0.22 && !(s===1 && Math.abs(px+off+8.75)<0.01)) continue; // o carro do esconderijo K7 está sempre lá
   cars.push({x:b.x+px+off,z:b.z+s*5.1,dir:s,type:carTypes[rnd()*carTypes.length|0],color:CAR_COLORS[rnd()*CAR_COLORS.length|0],yaw:(rnd()-0.5)*0.06});
 }
 const tmp = new THREE.Object3D(), col = new THREE.Color();
@@ -577,8 +577,21 @@ const SPOTS = [
   {id:'G2',name:'no esgoto',c:true,p:[10,-8.5],route:[[10,-9.3],[10,-8.7]]},
   {id:'G3',name:'no esgoto',c:true,p:[14.5,-4],route:[[15.3,-4],[14.7,-4]]},
   {id:'G4',name:'no esgoto',c:true,p:[-14.5,4],route:[[-15.3,4],[-14.7,4]]},
+  {id:'K1',name:'na caixa de correio',c:true,p:[-1.44,4.5],route:[[0,9.3],[0,6.3],[-0.6,4.5]]},
+  {id:'K2',name:'no hidrante',c:true,p:[1.39,-4.5],route:[[0,-9.3],[0,-6.3],[0.5,-4.5]]},
+  {id:'K3',name:'no relógio de luz',c:true,p:[-6.85,-8.0],route:[[-6.85,-9.3],[-6.85,-8.9]]},
+  {id:'K4',name:'embaixo do tapete',c:true,p:[0,-7.2],route:[[0,-9.3],[0,-8.3]]},
+  {id:'K5',name:'no abrigo do gás',c:true,p:[-2.25,7.3],route:[[-3.3,9.3],[-3.3,7.3]]},
+  {id:'K6',name:'nas caixas de papelão',c:true,p:[2.4,-7.0],route:[[3.4,-9.3],[3.4,-7.0]]},
+  {id:'K7',name:'embaixo do carro',c:true,p:[-8.75,2.9],route:[[-15.3,0],[-8.75,1.3]]},
+  {id:'K8',name:'dentro dos pneus',c:true,p:[13.9,3.5],route:[[15.3,3.5],[14.75,3.5]]},
+  {id:'V1',name:'atrás do vaso',p:[-1.2,-3.75],route:[[0,-9.3],[0,-6.3],[-0.45,-4.2]]},
 ];
 const CONTAINERS = [];
+const matTapete = new THREE.MeshLambertMaterial({map:canvasTex(256,150,(g,w,h)=>{
+  g.fillStyle = '#7a4a2a'; g.fillRect(0,0,w,h); g.strokeStyle = '#caa46a'; g.lineWidth = 8; g.strokeRect(10,10,w-20,h-20);
+  g.fillStyle = '#e8cf9a'; g.font = '900 40px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('BEM-VINDO',w/2,h/2);
+})});
 const hatchM = new THREE.MeshLambertMaterial({map:rep(grateTex,2,2),color:'#dfe3e7',alphaTest:0.5});
 for(const b of BLOCKS){
   {
@@ -596,6 +609,71 @@ for(const b of BLOCKS){
     const plate = new THREE.Mesh(new THREE.BoxGeometry(0.6,0.03,0.6).translate(alongZ?0.3:0,0,alongZ?0:0.3),hatchM); hinge.add(plate);
     const handle = new THREE.Mesh(new THREE.BoxGeometry(0.16,0.03,0.04).translate(alongZ?0.3:0,0.025,alongZ?0:0.52),mat('#5b6066')); hinge.add(handle);
     CONTAINERS.push({b,sp,x,z,pivot:hinge,axis:alongZ?'z':'x',dir:alongZ?1:-1,open:0,t:0});
+  }
+  // esconderijos novos
+  const C = (id,x,z,pivot,axis,dir,amt) => CONTAINERS.push({b,sp:SPOTS.find(s=>s.id===id),x:b.x+x,z:b.z+z,pivot,axis,dir,amt,open:0,t:0});
+  const hingeAt = (x,y,z) => {const h = new THREE.Group(); h.position.set(b.x+x,y,b.z+z); scene.add(h); return h};
+  const part = (parent,geo,m,cast=true) => {const o = new THREE.Mesh(geo,typeof m==='string'?mat(m):m); o.castShadow = cast; parent.add(o); return o};
+  { // caixa de correio no hall (porta da frente abre)
+    const h = hingeAt(-1.36,0.92,3.75);
+    part(h,new THREE.BoxGeometry(0.025,0.82,1.5).translate(0,0.41,0.75),'#59616a');
+    part(h,new THREE.BoxGeometry(0.02,0.05,0.5).translate(0.015,0.6,0.75),'#2a2e33',false);
+    C('K1',-1.3,4.5,h,'y',1,1.4);
+  }
+  { // hidrante (caixa de mangueira) na parede do hall
+    box(0.22,0.9,0.7,'#c62f2f',b.x+1.39,0.8,b.z-4.5);
+    const hose = new THREE.Mesh(new THREE.TorusGeometry(0.2,0.06,8,18).rotateY(Math.PI/2),mat('#e8e0cf')); hose.position.set(b.x+1.36,1.25,b.z-4.5); scene.add(hose);
+    const h = hingeAt(1.27,0.82,-4.84);
+    part(h,new THREE.BoxGeometry(0.03,0.86,0.68).translate(0,0.43,0.34),'#e04848');
+    part(h,new THREE.BoxGeometry(0.01,0.5,0.46).translate(-0.02,0.45,0.34),new THREE.MeshLambertMaterial({color:'#bfe3ff',transparent:true,opacity:0.55}),false);
+    C('K2',1.0,-4.5,h,'y',-1,1.5);
+  }
+  { // relógio de luz no pilar
+    box(0.55,0.7,0.22,'#8e959b',b.x-6.85,1.0,b.z-8.01);
+    const h = hingeAt(-7.125,1.02,-8.13);
+    part(h,new THREE.BoxGeometry(0.53,0.66,0.02).translate(0.265,0.33,0),'#a3aab0');
+    part(h,new THREE.BoxGeometry(0.2,0.12,0.01).translate(0.265,0.42,-0.012),'#20262b',false);
+    C('K3',-6.85,-8.45,h,'y',1,1.5);
+  }
+  { // tapete na entrada do hall (levanta)
+    const h = hingeAt(0,0.02,-7.55);
+    part(h,new THREE.BoxGeometry(1.2,0.025,0.7).translate(0,0,0.35),matTapete,false).receiveShadow = true;
+    C('K4',0,-7.2,h,'x',-1,0.9);
+  }
+  { // abrigo do botijão de gás, com porta de grade
+    box(0.9,0.06,0.7,'#cfc8bb',b.x-2.25,1.14,b.z+7.3);
+    box(0.06,1.14,0.7,'#cfc8bb',b.x-1.83,0,b.z+7.3,{solid:false});
+    for(const dz of [-0.32,0.32]) box(0.9,1.14,0.06,'#cfc8bb',b.x-2.25,0,b.z+7.3+dz,{solid:false});
+    solid(b.x-2.7,b.x-1.8,b.z+6.95,b.z+7.65,0,1.2);
+    const gas = new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.19,0.62,14).translate(0,0.31,0),mat('#2d6cdf')); gas.position.set(b.x-2.2,0,b.z+7.3); gas.castShadow = true; scene.add(gas);
+    const h = hingeAt(-2.72,0.04,6.97);
+    part(h,new THREE.BoxGeometry(0.03,1.06,0.66).translate(0,0.53,0.33),hatchM);
+    C('K5',-2.95,7.3,h,'y',-1,1.5);
+  }
+  { // caixas de papelão (a de baixo abre a tampa)
+    box(0.8,0.55,0.6,'#b08a5a',b.x+2.4,0,b.z-7.0);
+    box(0.6,0.4,0.45,'#c29b68',b.x+2.3,0,b.z-7.7,{solid:false});
+    box(0.5,0.35,0.4,'#a8834f',b.x+2.35,0.4,b.z-7.7,{solid:false});
+    const h = hingeAt(2.0,0.56,-7.0);
+    part(h,new THREE.BoxGeometry(0.8,0.02,0.6).translate(0.4,0,0),'#c9a271');
+    C('K6',3.05,-7.0,h,'z',1,1.9);
+  }
+  // embaixo do carro (o carro está sempre ali)
+  C('K7',-8.75,1.95,null);
+  { // pilha de pneus (o de cima levanta)
+    const tire = () => new THREE.TorusGeometry(0.33,0.13,8,18).rotateX(Math.PI/2);
+    for(const y of [0.13,0.39]){const t = new THREE.Mesh(tire(),mat('#1c1c1c')); t.position.set(b.x+13.9,y,b.z+3.5); t.castShadow = true; scene.add(t)}
+    const h = hingeAt(13.44,0.65,3.5);
+    part(h,tire().translate(0.46,0,0),'#222222');
+    solid(b.x+13.44,b.x+14.36,b.z+3.04,b.z+3.96,0,0.78);
+    C('K8',14.55,3.5,h,'z',1,0.7);
+  }
+  { // vaso de planta no hall
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.24,0.55,14).translate(0,0.275,0),mat('#b5603a')); pot.position.set(b.x-1.1,0,b.z-3.0); pot.castShadow = true; scene.add(pot);
+    for(const [dx,dy,dz,r] of [[0,0.85,0,0.34],[0.12,1.15,0.05,0.24],[-0.12,1.05,-0.08,0.26]]){
+      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(r,0),mat('#3f8a3a')); leaf.position.set(b.x-1.1+dx,dy,b.z-3.0+dz); leaf.castShadow = true; scene.add(leaf);
+    }
+    solid(b.x-1.42,b.x-0.78,b.z-3.32,b.z-2.68,0,0.6);
   }
   for(const s of [1,-1]){
     box(2.4,0.5,0.7,'#b9b2a6',b.x+s*7,0,b.z+s*2.4);
@@ -1901,7 +1979,7 @@ function updateMatch(dt){
   for(const cs of CONTAINERS){
     cs.t -= dt;
     cs.open += ((cs.t>0?1:0)-cs.open)*Math.min(1,dt*6);
-    cs.pivot.rotation[cs.axis] = cs.dir*cs.open*1.1;
+    if(cs.pivot) cs.pivot.rotation[cs.axis] = cs.dir*cs.open*(cs.amt||1.1);
   }
   for(const m of hideMarks){
     m.visible = match.on && match.phase==='hide';
