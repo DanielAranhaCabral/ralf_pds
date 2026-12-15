@@ -54,6 +54,9 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#fff8eee6;box-shadow:0 2px 8px #0004}
 .btn{position:fixed;z-index:3;border:0;font:inherit;font-weight:800;color:var(--navy);box-shadow:0 3px 10px #0005;cursor:pointer;touch-action:none}
 #jump{right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;background:var(--sun);font-size:18px}
+#solta{right:max(112px,calc(env(safe-area-inset-right) + 112px));bottom:max(122px,calc(env(safe-area-inset-bottom) + 112px));height:56px;padding:0 18px;border-radius:28px;background:var(--paper);font-size:16px}
+#solta.on{background:#9fe0a8}
+#solta[hidden]{display:none}
 #run{right:max(112px,calc(env(safe-area-inset-right) + 112px));bottom:max(34px,calc(env(safe-area-inset-bottom) + 12px));height:56px;padding:0 18px;border-radius:28px;background:var(--paper);font-size:16px}
 #run[aria-pressed=true]{background:var(--navy);color:var(--paper)}
 .btn:active{transform:scale(.94)}
@@ -75,13 +78,14 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 <li>Cada rodada começa com você escondendo a <b class="b">sua sandália</b> no Bloco A. O Vermelho esconde a dele no Bloco D, sem você ver.</li>
 <li>Ache a <b class="r">sandália vermelha</b> e largue no Bloco A. Seu time: Léo e Nina. Vermelho: Caio, Bia e Duda.</li>
 <li>Chegue perto de alguém do Vermelho e toque em <b>Puxar!</b> Vira cabo de guerra: toque rápido para arrastar até a cadeia do Bloco A. Se ele puxar mais forte, você é arrastado para a cadeia do Bloco D. O Vermelho puxa quem estiver no bloco dele ou com a sandália dele.</li>
+<li>No cabo de guerra, se os dois tocarem em <b>Soltar</b>, todo mundo fica livre de novo.</li>
 <li>Na cadeia, espere um colega encostar em você ou dê uma dica sobre a sua sandália para sair. Para salvar um colega, encoste nele na cadeia do Bloco D.</li>
 <li>Lixeira e grades do esgoto: chegue perto e toque em <b>Procurar</b>.</li>
 </ul>
 <button class="go" id="start">Começar</button>
 <small>Arraste à esquerda para andar (até o fim corre) e à direita para girar a câmera. No computador: WASD, Shift, Espaço e E.</small>
 </div></div>
-<div id="tug" hidden><b id="tugName">Cabo de guerra!</b><div id="tugBar"><span class="ta">A</span><i id="tugMark"></i><span class="td">D</span></div><small>Toque rápido em <b>Puxar!</b> (E no computador)</small></div>
+<div id="tug" hidden><b id="tugName">Cabo de guerra!</b><div id="tugBar"><span class="ta">A</span><i id="tugMark"></i><span class="td">D</span></div><small id="tugInfo"></small></div>
 <div id="offer" hidden><span id="offerText"></span><div><button id="offerYes">Aceitar a dica</button><button id="offerNo">Não</button></div></div>
 <div class="panel" id="end" hidden><div class="card">
 <h1 id="endTitle">Fim de jogo</h1>
@@ -92,6 +96,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 <button class="btn" id="run" aria-pressed="false">Correr</button>
 <button class="btn" id="jump">Pular</button>
 <button class="btn" id="act" hidden>Pegar</button>
+<button class="btn" id="solta" hidden>Soltar</button>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -1584,7 +1589,7 @@ function ropeAt(r,u){
 function startTug(x,y){
   const a = x.team==='blue' ? x : y, b = a===x ? y : x;
   const r = ropePath((a.x+b.x)/2,(a.z+b.z)/2);
-  const g = {a,b,r,u:r.u,pp:0,sa:0.5+Math.random()*0.3,sb:0.5+Math.random()*0.3};
+  const g = {a,b,r,u:r.u,pp:0,sa:0.5+Math.random()*0.3,sb:0.5+Math.random()*0.3,go:{blue:false,red:false},dur:0,vs:0};
   if(!a.isPlayer && !b.isPlayer && Math.abs(g.sa-g.sb)<0.12) g.sa += g.sa>g.sb ? 0.12 : -0.12;
   tugs.push(g); a.tug = b.tug = g;
   for(const n of [a,b]) if(!n.isPlayer){n.pull = true; n.crouch = false; n.path = []; n.node = null}
@@ -1596,12 +1601,29 @@ function startTug(x,y){
 }
 function tugTap(){
   const g = PL.tug; if(!g) return;
-  g.pp += 1/6;
+  g.pp += 1/6; g.go.blue = false;
   tone(420+Math.random()*120,380,0,0.05,'square',0.04);
+}
+function letGo(){
+  const g = PL.tug; if(!g) return;
+  g.go.blue = !g.go.blue; tone(600,500,0,0.06,'sine',0.05);
+}
+function releaseTug(g){
+  tugs.splice(tugs.indexOf(g),1); g.a.tug = g.b.tug = null;
+  if(g.a.isPlayer || g.b.isPlayer){$('tug').hidden = true; $('solta').hidden = true; actLock = performance.now()+800}
+  const c = ropeAt(g.r,g.u);
+  for(const [n,s] of [[g.a,1],[g.b,-1]]){
+    n.grace = 2.5;
+    const x = c.x+c.ux*0.5*s, z = c.z+c.uz*0.5*s;
+    if(n.isPlayer){P.x = x; P.z = z; P.vx = P.vz = 0}
+    else{n.x = x; n.z = z; n.pull = false; n.node = null; n.target = null; n.spd = 0; n.out = 0.6;
+      n.path = n.carry ? homeEntry(n) : []; n.state = n.carry ? 'carry' : n.role==='def' ? 'patrol' : 'next'}
+  }
+  toast(g.a.isPlayer || g.b.isPlayer ? 'Vocês soltaram. Pode correr!' : g.a.name+' e '+g.b.name+' se soltaram.');
 }
 function endTug(g,winTeam){
   tugs.splice(tugs.indexOf(g),1); g.a.tug = g.b.tug = null;
-  if(g.a.isPlayer || g.b.isPlayer){$('tug').hidden = true; actLock = performance.now()+1200}
+  if(g.a.isPlayer || g.b.isPlayer){$('tug').hidden = true; $('solta').hidden = true; actLock = performance.now()+1200}
   const win = winTeam==='blue' ? g.a : g.b, lose = win===g.a ? g.b : g.a;
   const c = ropeAt(g.r,g.u);
   win.x = c.x; win.z = c.z; win.grace = 1.5;
@@ -1621,6 +1643,10 @@ function updateTugs(dt){
     if(!g.a.isPlayer && !g.b.isPlayer) net = Math.sign(g.sa-g.sb)*Math.max(Math.abs(net),0.5);
     const v = net*4;
     g.u = Math.max(0,Math.min(g.r.L[g.r.L.length-1],g.u+v*dt));
+    // soltar: robô aceita quando está perdendo ou quando o cabo de guerra empaca
+    g.dur += dt; g.vs += (v-g.vs)*Math.min(1,dt*1.5);
+    for(const [n,team,sign] of [[g.a,'blue',1],[g.b,'red',-1]]) if(!n.isPlayer) g.go[team] = g.vs*sign<-0.3 || g.dur>12;
+    if(g.go.blue && g.go.red){releaseTug(g); continue}
     const c = ropeAt(g.r,g.u);
     const pos = [[g.a,c.x+c.ux*0.42,c.z+c.uz*0.42],[g.b,c.x-c.ux*0.42,c.z-c.uz*0.42]];
     for(const [n,x,z] of pos){
@@ -1631,6 +1657,10 @@ function updateTugs(dt){
     if(g.a.isPlayer || g.b.isPlayer){
       const L = g.r.L[g.r.L.length-1];
       $('tugMark').style.left = (100*(1-g.u/L))+'%';
+      const o = g.a.isPlayer ? g.b : g.a, me = g.go.blue, them = g.go.red;
+      const info = me ? 'Você quer soltar. '+o.name+' ainda não.' : them ? o.name+' quer soltar. Toque em Soltar para os dois soltarem.' : 'Toque rápido em Puxar! (E no computador)';
+      if($('tugInfo').textContent!==info) $('tugInfo').textContent = info;
+      $('solta').classList.toggle('on',me); $('solta').hidden = false;
     }
     if(g.u>=g.r.L[g.r.L.length-1]-0.05) endTug(g,'blue');
     else if(g.u<=0.05) endTug(g,'red');
@@ -1796,7 +1826,7 @@ function newRound(){
   busy = false;
   if(carrying){carrying = null; beam.visible = false; glow.intensity = 0}
   for(const sd of Object.values(sandals)) sd.beam.visible = false;
-  tugs.length = 0; $('tug').hidden = true; closeOffer(false);
+  tugs.length = 0; $('tug').hidden = true; $('solta').hidden = true; closeOffer(false);
   for(const a of agents) Object.assign(a,{jailed:null,tug:null,grace:0,out:0,slot:-1,pull:false});
   for(const T of Object.values(TEAMS)){T.memo.checked.clear(); T.memo.hint = null; T.rescuer = null}
   const sd = sandals.blue, a = blockById('A');
@@ -1914,6 +1944,7 @@ addEventListener('keydown',e=>{
   keys[e.code] = true;
   if(e.code==='Space'){jumpBuf = 0.15; e.preventDefault()}
   if(e.code==='KeyE' && !e.repeat) act();
+  if(e.code==='KeyQ' && !e.repeat) letGo();
   firstInput();
 });
 addEventListener('keyup',e=>{keys[e.code] = false});
@@ -1954,6 +1985,7 @@ let runLock = false;
 runBtn.addEventListener('pointerdown',e=>{e.preventDefault();runLock = !runLock;runBtn.setAttribute('aria-pressed',String(runLock));firstInput()});
 $('jump').addEventListener('pointerdown',e=>{e.preventDefault();jumpBuf = 0.15;firstInput()});
 $('act').addEventListener('pointerdown',e=>{e.preventDefault();firstInput();act()});
+$('solta').addEventListener('pointerdown',e=>{e.preventDefault(); e.stopPropagation(); letGo()});
 let hinted = false;
 function firstInput(){audio(); hinted = true}
 
