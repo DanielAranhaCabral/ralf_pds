@@ -44,11 +44,15 @@ Each round starts with a **hiding phase** (30 s): you start in Bloco A holding y
 
 16 hiding spots per block: hall (2), inside each elevator (2), behind pillars (3), next to/between cars (2), bike rack, planter, lixeira and 4 sewer hatches. The lixeira and the hatches hide the sandal from view: walk up and tap **Procurar**.
 
-The red team (all built in code):
+Teams (all built in code): **Time Azul** is you plus **Léo** (searches Bloco D) and **Nina** (guards Bloco A). **Time Vermelho** is **Caio** and **Bia** (search Bloco A) and **Duda** (guards Bloco D). Searchers remember the spots they already checked. A carrier gets a beam in their team colour.
 
-- **Caio** and **Bia** search Bloco A's spots one by one (they remember the ones they already checked). If one finds your sandal, an alarm sounds and a blue beam follows them back to Bloco D. If they get there, red scores.
-- **Duda** guards Bloco D and chases you if you carry the red sandal or go into Bloco D.
+Tagging and jail:
 
-Tag rules (provisional): whoever carries the other team's sandal can be tagged, and so can anyone inside the other team's block area. A tagged bot goes back to Bloco D and drops your sandal (it is hidden again). If you are tagged, you go back to Bloco A and the red sandal is hidden again.
+- You can be caught if you are inside the other team's block area or carrying their sandal.
+- A catch starts a **cabo de guerra** (tug of war): tap **Puxar!** fast (E on a computer). Whoever loses goes to the **cadeia** (jail) of the other team; if the one caught wins, they escape and the catcher is stunned for a moment. Bot against bot is decided in 2–4 s.
+- The jail is a painted area with a sign next to the west door of each hall. A carrier sent to jail drops the sandal, and it goes back to its hiding spot.
+- A teammate frees you by sneaking in and touching you (they can be caught there too). Léo comes to rescue you or Nina; Caio or Bia rescue their teammates.
+- You can also leave by tapping **Dar dica**: the red team learns what kind of spot your sandal is in ("no esgoto", "atrás do pilar"…) and lets you go. Red prisoners in your jail sometimes offer a hint about the red sandal; accept it and they go free. A blue bot left in jail long enough gives a hint to the red team.
+- After every point, everyone is released and both teams hide again.
 
 The bots walk on a path graph made from the patio paths, a ring around each block and the route to each spot, all checked against the colliders when the page loads.

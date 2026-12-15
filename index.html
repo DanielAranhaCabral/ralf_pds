@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Ralf do PDS</title>
-<meta name="claude:search" content="Jogo 3D de celular em terceira pessoa num condomínio de Natal: quatro prédios de pastilhas brancas com colunas azul-marinho, sacadas e aparelhos de ar-condicionado, garagens com carros low-poly e bicicletas, chão de paralelepípedo e portaria com letreiro Cond. Por do Sol 978. Um boneco cartunesco com animação procedural anda, corre e pula; o condomínio tem vida: moradores passeando com cachorros na coleira, crianças brincando de pega-pega e de bola na quadra, porteiro que acena e carros passando na rua. Partida de 4 minutos contra o Time Vermelho: três crianças robôs, duas procurando a sua sandália e uma defendendo o Bloco D; quem carrega a sandália pode ser pego. Esconderijos: hall que atravessa cada bloco com dois elevadores, lixeira com tampa, grades do esgoto em volta do prédio, pilares, carros, jardineira e bicicletário. Joystick na tela, botões de pular, correr, pegar e procurar.">
+<meta name="claude:search" content="Jogo 3D de celular em terceira pessoa num condomínio de Natal: quatro prédios de pastilhas brancas com colunas azul-marinho, sacadas e aparelhos de ar-condicionado, garagens com carros low-poly e bicicletas, chão de paralelepípedo e portaria com letreiro Cond. Por do Sol 978. Um boneco cartunesco com animação procedural anda, corre e pula; o condomínio tem vida: moradores passeando com cachorros na coleira, crianças brincando de pega-pega e de bola na quadra, porteiro que acena e carros passando na rua. Partida de 4 minutos, três contra três: você com Léo e Nina contra Caio, Bia e Duda. Cada time esconde a sua sandália no próprio bloco; quem é pego vira cabo de guerra e quem perde vai para a cadeia do lado do hall, de onde sai se um colega encostar ou se der uma dica. Esconderijos: hall que atravessa cada bloco com dois elevadores, lixeira com tampa, grades do esgoto em volta do prédio, pilares, carros, jardineira e bicicletário. Joystick na tela, botões de pular, correr, pegar e procurar.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
 <style>
@@ -29,6 +29,15 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #act[hidden]{display:none}
 #where{background:#fff8eee6;padding:6px 12px;border-radius:12px;font-size:15px}
 #toast.big.red{background:#d94a3a}
+#tug{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:4;background:#14254ae6;color:var(--paper);padding:10px 16px;border-radius:16px;text-align:center;width:min(340px,46vw);pointer-events:none;font-size:16px}
+#tug small{display:block;margin-top:6px;font-size:13px;opacity:.85}
+#tugBar{position:relative;height:16px;border-radius:8px;background:linear-gradient(90deg,#2d6cdf 0 50%,#d94a3a 50% 100%);margin-top:8px}
+#tugMark{position:absolute;top:-5px;width:8px;height:26px;margin-left:-4px;background:#ffd23f;border-radius:4px;left:50%;box-shadow:0 0 0 2px #14254a}
+#offer{position:fixed;left:50%;top:max(64px,calc(env(safe-area-inset-top) + 56px));transform:translateX(-50%);z-index:5;background:var(--paper);color:var(--navy);padding:10px 14px;border-radius:16px;box-shadow:0 4px 16px #0005;width:min(380px,86vw);text-align:center;font-size:15px;font-weight:700}
+#offer div{display:flex;gap:8px;justify-content:center;margin-top:8px}
+#offer button{border:0;font:inherit;font-weight:800;padding:8px 14px;border-radius:20px;background:#ffd23f;color:var(--navy);cursor:pointer}
+#offer button#offerNo{background:#e3ddd2}
+#tug[hidden],#offer[hidden]{display:none}
 .panel{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:#14254ab3;padding:12px}
 .panel[hidden]{display:none}
 .card{background:var(--paper);border-radius:20px;padding:16px 20px;max-width:min(460px,94vw);max-height:92vh;overflow:auto;box-shadow:0 8px 30px #0006;text-align:center}
@@ -62,15 +71,17 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 <h1>Ralf do PDS</h1>
 <p>Partida contra o <b class="r">Time Vermelho</b> · 4 minutos</p>
 <ul>
-<li>Cada rodada começa com você escondendo a <b class="b">sua sandália</b> no Bloco A. O Time Vermelho esconde a dele no Bloco D, sem você ver.</li>
-<li>Depois ache a <b class="r">sandália vermelha</b> no Bloco D e largue no Bloco A. A cada ponto, os dois times escondem de novo.</li>
-<li>Caio e Bia procuram a <b class="b">sua sandália</b> no Bloco A. Se alguém pegar, corra e encoste em quem estiver com ela.</li>
-<li>Quem carrega a sandália do outro time pode ser pego. Dentro do bloco do adversário também.</li>
+<li>Cada rodada começa com você escondendo a <b class="b">sua sandália</b> no Bloco A. O Vermelho esconde a dele no Bloco D, sem você ver.</li>
+<li>Ache a <b class="r">sandália vermelha</b> e largue no Bloco A. Seu time: Léo e Nina. Vermelho: Caio, Bia e Duda.</li>
+<li>Quem está no bloco do adversário, ou carrega a sandália dele, pode ser pego. Aí é cabo de guerra: toque rápido em <b>Puxar!</b> Quem perde vai para a cadeia do outro time.</li>
+<li>Na cadeia, espere um colega encostar em você ou dê uma dica sobre a sua sandália para sair. Para salvar um colega, encoste nele na cadeia do Bloco D.</li>
 <li>Lixeira e grades do esgoto: chegue perto e toque em <b>Procurar</b>.</li>
 </ul>
 <button class="go" id="start">Começar</button>
 <small>Arraste à esquerda para andar (até o fim corre) e à direita para girar a câmera. No computador: WASD, Shift, Espaço e E.</small>
 </div></div>
+<div id="tug" hidden><b id="tugName">Cabo de guerra!</b><div id="tugBar"><i id="tugMark"></i></div><small>Toque rápido em <b>Puxar!</b> (E no computador)</small></div>
+<div id="offer" hidden><span id="offerText"></span><div><button id="offerYes">Aceitar a dica</button><button id="offerNo">Não</button></div></div>
 <div class="panel" id="end" hidden><div class="card">
 <h1 id="endTitle">Fim de jogo</h1>
 <p id="endScore"></p>
@@ -308,6 +319,19 @@ const hallWallM = new THREE.MeshLambertMaterial({map:rep(whiteTile,10,5)});
 const hallFloorM = new THREE.MeshLambertMaterial({map:rep(whiteTile,5,26),color:'#e2ddd3'});
 const steelM = mat('#b3b9bf'), cabinM = mat('#8f969d');
 const elevators = [];
+const jailM = new THREE.MeshLambertMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,map:canvasTex(256,336,(g,w,h)=>{
+  g.save(); g.beginPath(); g.rect(8,8,w-16,h-16); g.clip();
+  g.strokeStyle = 'rgba(255,210,63,0.4)'; g.lineWidth = 10;
+  for(let i=-h;i<w+h;i+=44){g.beginPath(); g.moveTo(i,0); g.lineTo(i+h,h); g.stroke()}
+  g.restore();
+  g.strokeStyle = '#ffd23f'; g.lineWidth = 14; g.strokeRect(8,8,w-16,h-16);
+  g.fillStyle = '#ffd23f'; g.font = '900 58px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.translate(w/2,h/2); g.rotate(-Math.PI/2); g.fillText('CADEIA',0,0);
+})});
+const jailSignM = new THREE.MeshLambertMaterial({map:canvasTex(256,72,(g,w,h)=>{
+  g.fillStyle = '#1d3a78'; g.fillRect(0,0,w,h); g.strokeStyle = '#ffd23f'; g.lineWidth = 6; g.strokeRect(3,3,w-6,h-6);
+  g.fillStyle = '#fff'; g.font = '900 44px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CADEIA',w/2,h/2+2);
+})});
 function buildHall(b){
   const X = b.x, Z = b.z, H = PARK_H, L = BD/2;
   flat(3.2,BD,hallFloorM,X,Z,0.015);
@@ -330,8 +354,16 @@ function buildHall(b){
     elevators.push({x:X+2.4,z:Z+ez,panels,open:0,z0:Z+ez});
   }
   LAMPS.push([X,PARK_H-0.06,Z-4.5],[X,PARK_H-0.06,Z+4.5]);
+  // cadeia: área pintada no chão, do lado da porta oeste do hall
+  const jx = X+JAIL.cx, jz = Z+JAIL.cz, jw = JAIL.x1-JAIL.x0, jd = JAIL.z1-JAIL.z0;
+  flat(jw,jd,jailM,jx,jz,0.03);
+  for(const [x,z] of [[JAIL.x0,JAIL.z0],[JAIL.x0,JAIL.z1]]) box(0.12,0.9,0.12,'#ffd23f',X+x,0,Z+z,{solid:false,cast:false});
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.3,0.36),jailSignM);
+  sign.rotation.y = -Math.PI/2; sign.position.set(X-HALL-0.12,2.25,Z-1.5); scene.add(sign);
 }
 const SEWER = {dark:[],grate:[]};
+const JAIL = {x0:-4.55,x1:-1.9,z0:-1.75,z1:1.75,slots:[[-2.5,-1],[-3.9,1],[-2.5,1],[-3.9,-1],[-3.2,0]]};
+JAIL.cx = (JAIL.x0+JAIL.x1)/2; JAIL.cz = (JAIL.z0+JAIL.z1)/2;
 function sewer(b){
   const ox = BW/2+0.5, oz = BD/2+0.5, w = 0.45;
   const strip = (x,z,sx,sz,alongZ) => {
@@ -818,14 +850,14 @@ const goal = t => {$('goal').textContent = t};
 
 function pick(){
   const sd = sandals.red;
-  carrying = sd; sd.holder = 'player'; sd.spot = null; sd.mesh.visible = true;
+  carrying = sd; sd.lastSpot = sd.spot || sd.lastSpot; sd.holder = 'player'; sd.spot = null; sd.mesh.visible = true;
   doll.armR.hand.add(sd.mesh);
   sd.mesh.position.set(0,-0.1,0.02); sd.mesh.rotation.set(Math.PI/2,0,0);
   beam.visible = true; glow.intensity = 6;
   toast('Você pegou a sandália vermelha!'); flash(); siren();
 }
 function drop(){
-  const sd = carrying; carrying = null; sd.holder = null;
+  const sd = carrying; carrying = null; sd.holder = null; sd.ground = 0;
   beam.visible = false; glow.intensity = 0;
   scene.add(sd.mesh);
   sd.mesh.position.set(P.x+Math.sin(P.heading)*0.35,P.y,P.z+Math.cos(P.heading)*0.35);
@@ -845,11 +877,16 @@ function search(cs){
   if(!r.holder && r.spot===cs.sp && r.home===cs.b.id){r.mesh.position.set(cs.x,0.05,cs.z); pick(); return}
   if(!bl.holder && bl.spot===cs.sp && bl.home===cs.b.id){toast('A sua sandália está escondida aqui. Deixe ela aí!'); return}
   toast('Nada '+cs.sp.name+'.');
+  if(cs.b.id==='D') TEAMS.blue.memo.checked.add(cs.sp.id);
 }
 function act(){
   if(busy || !match.on) return;
   if(match.phase==='hide'){if(hold && hideAt) hideBlue(hideAt); return}
   if(match.phase!=='play') return;
+  if(PL.tug){tugTap(); return}
+  if(PL.out>0) return;
+  if(performance.now()<actLock) return;
+  if(PL.jailed){if(PL.jailT>1.5) giveHint(); return}
   if(carrying) drop(); else if(near) pick(); else if(searchSpot) search(searchSpot);
 }
 
@@ -909,6 +946,7 @@ function animate(dt){
   A.turn += (dh/Math.max(dt,1e-3)-A.turn)*Math.min(1,dt*6);
   A.g += ((P.ground?1:0)-A.g)*Math.min(1,dt*(P.ground?22:10));
   A.wc += (((carrying||hold)?1:0)-A.wc)*Math.min(1,dt*8);
+  A.pl = (A.pl||0)+((PL.tug?1:0)-(A.pl||0))*Math.min(1,dt*8);
   A.cel = Math.max(0,A.cel-dt);
   const cel = Math.min(1,A.cel*2);
 
@@ -936,7 +974,7 @@ function animate(dt){
   aim(D.hips,0,g*s*0.13*wW,g*s*0.045*wW*(1-wR),k);
   const bank = Math.max(-0.35,Math.min(0.35,-A.turn*spd*0.018));
   D.body.rotation.z += (bank-D.body.rotation.z)*k;
-  const lean = g*(0.05*wW+0.2*wR)+0.2*land+air*0.08-cel*0.12;
+  const lean = g*(0.05*wW+0.2*wR)+0.2*land+air*0.08-cel*0.12-0.35*A.pl;
   aim(D.spine,lean,0,0,k);
   aim(D.chest,0.025*br*idle,-g*s*(0.12*wW+0.1*wR),0,k);
 
@@ -966,6 +1004,7 @@ function animate(dt){
     let z = g*side*(0.1+0.06*wR)+air*side*lerp(0.45,1.25+Math.sin(A.t*18+side)*0.15,fall)+side*0.5*land;
     let el = g*-(0.12+0.25*wW+1.15*wR+wW*0.25*Math.max(0,-sw))+air*-0.35;
     if(side>0){x = lerp(x,-2.85,A.wc); z = lerp(z,0.2,A.wc); el = lerp(el,-0.2,A.wc)}
+    x = lerp(x,-1.45,A.pl); z = lerp(z,side*0.08,A.pl); el = lerp(el,-0.1,A.pl);
     x = lerp(x,-2.9+Math.sin(A.t*12+side)*0.15,cel); z = lerp(z,side*0.35,cel); el = lerp(el,-0.25,cel);
     aim(M.sh,x,0,z,k); aim(M.el,el,0,0,k);
   }
@@ -1186,7 +1225,7 @@ function poseHuman(n,dt){
   const cw = n.cw;
   D.hips.position.y = 0.78+wW*(1-wR)*0.022*c2-wR*(0.045*c2+0.04)+idle*0.004*br-0.22*cw;
   aim(D.hips,0,s*0.12*wW,s*0.04*wW*(1-wR),k);
-  aim(D.spine,0.03*wW+0.2*wR+(n.old?0.14:0)+0.55*cw,0,0,k);
+  aim(D.spine,0.03*wW+0.2*wR+(n.old?0.14:0)+0.55*cw-(n.pull?0.35:0),0,0,k);
   aim(D.chest,0.02*br*idle,-s*(0.11*wW+0.1*wR),0,k);
   aim(D.head,n.lookX,n.lookY,0,kh);
   n.blinkT -= dt;
@@ -1206,6 +1245,7 @@ function poseHuman(n,dt){
     if(side>0 && n.dog){x = -0.5+sw*0.08*wW; z = 0.12; el = -0.5}
     if(side<0 && n.bag){x = sw*0.12*wW; z = -0.2; el = -0.08}
     if(side>0 && n.carry){x = -2.85; z = 0.2; el = -0.2}
+    if(n.pull){x = -1.45; z = side*0.08; el = -0.1}
     if(cw>0.01){x = lerp(x,-1.1+Math.sin(n.t*9+side)*0.25,cw); el = lerp(el,-0.3,cw)}
     if(side>0 && wave>0){x = lerp(x,-2.7,wave); z = lerp(z,0.35+Math.sin(n.t*11)*0.3,wave); el = lerp(el,-0.4,wave)}
     aim(M.sh,x,0,z,k); aim(M.el,el,0,0,k);
@@ -1314,6 +1354,14 @@ for(const b of BLOCKS){
     if(ok) spotOK[b.id].add(sp.id); else console.warn('esconderijo sem caminho',b.id,sp.id);
   }
 }
+for(const b of BLOCKS){
+  const id = k => b.id+':'+k;
+  BN[id('hall')] = [b.x,b.z]; BN[id('hallN')] = [b.x,b.z-5]; BN[id('hallS')] = [b.x,b.z+5]; BN[id('jail')] = [b.x+JAIL.cx,b.z+JAIL.cz];
+  for(const [a,c] of [[ringId(b,[0,-9.3]),id('hallN')],[id('hallN'),id('hall')],[id('hall'),id('hallS')],[id('hallS'),ringId(b,[0,9.3])],[id('hall'),id('jail')],[ringId(b,[-15.3,0]),id('jail')]]){
+    const p = BN[a], q = BN[c];
+    if(clearLine(p[0],p[1],q[0],q[1])) link(a,c); else console.warn('sem passagem',a,c);
+  }
+}
 {
   const ids = Object.keys(BN);
   for(const a of ids) if(a.includes(':')) for(const b of ids){
@@ -1362,143 +1410,322 @@ function slideBot(n,dx,dz){
   n.z += dz; if(blockedAt(n.x,n.z,0.28)) n.z -= dz;
 }
 
-// os robôs
-const bots = [], blueBeam = beam.clone(); blueBeam.material = beam.material.clone(); blueBeam.material.color.set(0x4a8cff); blueBeam.visible = false;
-function nameTag(t){
+// os times: Azul (você, Léo e Nina) no Bloco A, Vermelho (Caio, Bia e Duda) no Bloco D
+const TEAMS = {
+  blue:{id:'blue',base:'A',color:'#2d6cdf',memo:{checked:new Set(),hint:null},rescuer:null},
+  red:{id:'red',base:'D',color:'#d94a3a',memo:{checked:new Set(),hint:null},rescuer:null},
+};
+sandals.blue.team = 'blue'; sandals.red.team = 'red';
+function teamBeam(hex){const m = beam.clone(); m.material = beam.material.clone(); m.material.color.set(hex); m.visible = false; return m}
+sandals.blue.beam = teamBeam(0x4a8cff); sandals.red.beam = teamBeam(0xff5a4a);
+function nameTag(t,color){
   const tex = canvasTex(256,64,(g,w,h)=>{
-    g.fillStyle = '#d94a3a'; g.beginPath(); g.roundRect(4,8,w-8,h-16,24); g.fill();
+    g.fillStyle = color; g.beginPath(); g.roundRect(4,8,w-8,h-16,24); g.fill();
     g.fillStyle = '#fff'; g.font = '800 34px "Baloo 2",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t,w/2,h/2+2);
   });
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthWrite:false})); sp.scale.set(0.9,0.225,1); sp.position.y = 2.15; return sp;
 }
-for(const [name,look,role] of [
-  ['Caio',{skin:'#c68e5f',hair:'#1d1410'},'atk'],
-  ['Bia',{skin:'#8d5a3b',hair:'#2a1d14',longHair:true},'atk'],
-  ['Duda',{skin:'#e0b48c',hair:'#6a4a2b',longHair:true},'def'],
+const PL = {isPlayer:true,team:'blue',name:'Você',jailed:null,tug:null,grace:0,out:0,slot:-1,jailT:0,
+  get x(){return P.x}, set x(v){P.x = v}, get z(){return P.z}, set z(v){P.z = v}};
+const bots = [];
+for(const [name,team,role,look] of [
+  ['Caio','red','atk',{skin:'#c68e5f',hair:'#1d1410'}],
+  ['Bia','red','atk',{skin:'#8d5a3b',hair:'#2a1d14',longHair:true}],
+  ['Duda','red','def',{skin:'#e0b48c',hair:'#6a4a2b',longHair:true}],
+  ['Léo','blue','atk',{skin:'#a8714a',hair:'#20160f'}],
+  ['Nina','blue','def',{skin:'#f0c9a0',hair:'#3b2616',longHair:true}],
 ]){
-  const n = {D:makeDoll({...look,shirt:'#d94a3a',shorts:'#2b2b2b',sandal:'#d94a3a',scale:0.97}),name,role,
+  const T = TEAMS[team];
+  const n = {D:makeDoll({...look,shirt:T.color,shorts:'#2b2b2b',sandal:T.color,scale:0.97}),name,team,role,
     x:0,z:0,heading:0,spd:0,phase:Math.random()*6,t:0,seed:Math.random()*6,wait:0,blink:0,blinkT:2,lookX:0,lookY:0,wave:0,kick:0,
-    node:null,path:[],state:'idle',out:0,carry:false,r:0.3};
-  n.D.root.add(nameTag(name));
+    node:null,path:[],state:'idle',out:0,grace:0,carry:null,jailed:null,tug:null,slot:-1,jailT:0,r:0.3};
+  n.D.root.add(nameTag(name,T.color));
   bots.push(n);
 }
-const redMemo = {checked:new Set()};
+const agents = [PL,...bots];
+const carries = a => a.isPlayer ? carrying : a.carry;
+const enemyTeam = t => t==='blue' ? 'red' : 'blue';
+const base = t => blockById(TEAMS[t].base);
+const canMove = () => match.on && !PL.tug && !(PL.out>0);
+const who = a => a.isPlayer ? 'Você' : a.name;
 function placeBots(){
-  const d = blockById('D');
-  bots.forEach((n,i)=>{
-    Object.assign(n,{x:d.x,z:d.z-5+i*2.5,heading:Math.PI,spd:0,node:null,path:[],out:0,carry:false,crouch:false,state:n.role==='def'?'patrol':'next',wait:0.5+i*0.8});
-  });
+  for(const t of ['blue','red']){
+    const b = base(t);
+    bots.filter(n=>n.team===t).forEach((n,i)=>Object.assign(n,{x:b.x+(t==='blue'?0.5:0),z:b.z-5+i*2.5,heading:Math.PI,spd:0,node:null,path:[],
+      out:0,grace:0,carry:null,jailed:null,tug:null,slot:-1,crouch:false,pull:false,spot:null,target:null,
+      state:n.role==='def'?'patrol':'next',wait:0.5+i*0.8}));
+  }
 }
 function nextSpot(n){
-  const a = blockById('A'), taken = new Set(bots.filter(o=>o!==n && o.spot).map(o=>o.spot.id));
-  let opts = SPOTS.filter(sp=>spotOK.A.has(sp.id) && !redMemo.checked.has(sp.id) && !taken.has(sp.id));
-  if(!opts.length){redMemo.checked.clear(); opts = SPOTS.filter(sp=>spotOK.A.has(sp.id))}
+  const e = base(enemyTeam(n.team)), memo = TEAMS[n.team].memo;
+  const taken = new Set(bots.filter(o=>o!==n && o.team===n.team && o.spot).map(o=>o.spot.id));
+  const all = SPOTS.filter(sp=>spotOK[e.id].has(sp.id));
+  let opts = all.filter(sp=>!memo.checked.has(sp.id) && !taken.has(sp.id));
+  if(memo.hint){const h = opts.filter(sp=>sp.name===memo.hint); if(h.length) opts = h; else memo.hint = null}
+  if(!opts.length){memo.checked.clear(); opts = all}
   const sp = opts[Math.random()*opts.length|0];
-  const entry = ringId(a,sp.route[0]), inner = sp.route.slice(1).map(([lx,lz])=>({p:[a.x+lx,a.z+lz]}));
+  const entry = ringId(e,sp.route[0]), inner = sp.route.slice(1).map(([lx,lz])=>({p:[e.x+lx,e.z+lz]}));
   n.spot = sp; n.path = pathTo(n,entry).concat(inner);
   n.back = inner.slice(0,-1).reverse().concat([{p:BN[entry],id:entry}]);
   n.state = 'toSpot';
 }
-function grabBlue(n){
-  const sd = sandals.blue;
-  sd.holder = n; sd.spot = null; sd.mesh.visible = true;
+// sandálias
+function putSandal(sd,sp){
+  const b = blockById(sd.home);
+  sd.spot = sp; sd.holder = null; sd.ground = 0; scene.add(sd.mesh); sd.mesh.visible = !sp.c;
+  sd.mesh.position.set(b.x+sp.p[0],sp.c?0.05:0,b.z+sp.p[1]); sd.mesh.rotation.set(0,Math.random()*Math.PI*2,0);
+}
+function homeEntry(n){
+  const b = base(n.team), s = n.z<b.z ? -1 : 1;
+  return pathTo(n,ringId(b,[0,s*9.3])).concat([{p:[b.x,b.z+s*5]},{p:[b.x,b.z+s*1]}]);
+}
+function grabSandal(n,sd){
+  sd.lastSpot = sd.spot; sd.holder = n; sd.spot = null; sd.mesh.visible = true;
   n.D.armR.hand.add(sd.mesh); sd.mesh.position.set(0,-0.1,0.02); sd.mesh.rotation.set(Math.PI/2,0,0);
-  n.carry = true; n.D.root.add(blueBeam); blueBeam.visible = true;
-  const d = blockById('D'), entry = ringId(d,[0,-9.3]);
-  n.path = pathTo(n,entry).concat([{p:[d.x,d.z-5]},{p:[d.x,d.z-1]}]); n.state = 'carry';
-  toast(n.name+' pegou a sua sandália! Pegue antes do Bloco D!'); flash(); siren();
+  n.carry = sd; n.D.root.add(sd.beam); sd.beam.visible = true;
+  n.node = null; n.path = homeEntry(n); n.state = 'carry'; n.spot = null; n.crouch = false;
+  if(n.team==='red'){toast(n.name+' pegou a sua sandália! Alcance antes do Bloco D!'); flash(); siren()}
+  else{toast(n.name+' achou a sandália vermelha! Proteja até o Bloco A!'); cheer()}
 }
-function loseBlue(n){
-  n.carry = false; blueBeam.visible = false;
-  hide(sandals.blue); redMemo.checked.clear();
+function returnSandal(sd){
+  if(sd.holder && sd.holder!=='player') sd.holder.carry = null;
+  if(sd===carrying){carrying = null; beam.visible = false; glow.intensity = 0}
+  sd.beam.visible = false;
+  putSandal(sd,sd.lastSpot || SPOTS[0]);
 }
-function tagBot(n){
-  const had = n.carry;
-  if(had) loseBlue(n);
-  toast(had ? 'Você pegou '+n.name+'! A sua sandália foi escondida de novo.' : 'Você pegou '+n.name+'! Voltou para o Bloco D.');
-  tone(1200,1600,0,0.09,'sine',0.08); tone(1500,1900,0.12,0.12,'sine',0.08);
-  const d = blockById('D');
-  Object.assign(n,{x:d.x,z:d.z+(Math.random()-0.5)*4,node:null,path:[],out:3.5,state:'out',spd:0,spot:null,crouch:false});
+function botScore(n){
+  const sd = n.carry; n.carry = null; sd.beam.visible = false;
+  scene.add(sd.mesh); sd.mesh.position.set(n.x,0,n.z); sd.holder = null;
+  score[n.team]++; $(n.team==='blue'?'sb':'sr').textContent = score[n.team];
+  n.wave = 2; n.state = 'next'; n.path = [];
+  if(n.team==='blue'){toast('Ponto do Time Azul! '+n.name+' trouxe a vermelha.',true); cheer(); A.cel = 1.8}
+  else{toast('Ponto do Time Vermelho!','red'); tone(392,330,0,0.3,'triangle',0.12); tone(330,262,0.3,0.45,'triangle',0.12)}
+  match.phase = 'pause'; setTimeout(()=>{if(match.on) newRound()},2800);
 }
-function tagPlayer(n){
-  if(carrying){
-    const sd = carrying; carrying = null; beam.visible = false; glow.intensity = 0; hide(sd);
+// cadeia
+function jailPos(bid,slot){const b = blockById(bid), s = JAIL.slots[slot]; return [b.x+s[0],b.z+s[1]]}
+function sendToJail(v,team){
+  const bid = TEAMS[team].base, sd = carries(v);
+  if(sd) returnSandal(sd);
+  const used = new Set(agents.filter(a=>a.jailed===bid).map(a=>a.slot));
+  let slot = 0; while(used.has(slot) && slot<JAIL.slots.length-1) slot++;
+  v.jailed = bid; v.slot = slot; v.jailT = 0;
+  if(TEAMS[v.team].rescuer===v) TEAMS[v.team].rescuer = null;
+  const [x,z] = jailPos(bid,slot);
+  if(v.isPlayer){
+    Object.assign(P,{x,z,y:0,vx:0,vz:0,vy:0}); flash();
+    toast('Você foi para a cadeia do Bloco '+bid+'!','red'); tone(520,260,0,0.3,'square',0.06);
+  }else{
+    Object.assign(v,{x,z,spd:0,node:null,path:[],state:'jail',spot:null,crouch:false,target:null,heading:Math.PI/2});
+    v.hintT = v.team==='red' ? 12+Math.random()*8 : 40+Math.random()*10;
+    toast(v.team==='red' ? v.name+' foi para a cadeia do Bloco A!' : v.name+' foi para a cadeia do Bloco D! Vá salvar.');
+    tone(v.team==='red'?1200:520,v.team==='red'?1600:260,0,0.15,v.team==='red'?'sine':'square',0.07);
   }
-  toast(n.name+' te pegou! Você voltou para o Bloco A.'); flash();
-  tone(520,260,0,0.25,'square',0.06);
-  Object.assign(P,{x:SPAWN[0],z:SPAWN[1],y:0,vx:0,vz:0,vy:0});
-  graceP = 2.5; n.wave = 1.2;
 }
-const SPAWN = [-61.4,18];
-let graceP = 0, chaseT = 0;
+function freeFromJail(v,msg){
+  v.jailed = null; v.slot = -1; v.grace = 3;
+  if(!v.isPlayer){v.state = v.role==='def' ? 'patrol' : 'next'; v.node = null; v.path = []; v.wait = 0}
+  if(offer && offer.n===v) closeOffer(false);
+  if(msg) toast(msg);
+}
+function giveHint(){
+  const sd = sandals.blue;
+  if(!sd.spot){toast('O Vermelho não aceitou: a sua sandália não está escondida agora.'); return}
+  TEAMS.red.memo.hint = sd.spot.name;
+  freeFromJail(PL,'Você deu a dica "'+sd.spot.name+'" e o Vermelho te soltou.');
+}
+let offer = null;
+function makeOffer(n){
+  offer = {n,t:10}; n.hintT = Infinity;
+  $('offerText').textContent = n.name+' quer dar uma dica sobre a sandália vermelha para sair da cadeia.';
+  $('offer').hidden = false; tone(700,900,0,0.12,'sine',0.06);
+}
+function closeOffer(ok){
+  if(!offer) return;
+  const n = offer.n; offer = null; $('offer').hidden = true;
+  if(ok && n.jailed && sandals.red.spot){
+    const name = sandals.red.spot.name; TEAMS.blue.memo.hint = name;
+    freeFromJail(n,'Dica de '+n.name+': a sandália vermelha está '+name+'.');
+  }else if(n.jailed) n.hintT = n.jailT+20;
+}
+for(const [id,ok] of [['offerYes',true],['offerNo',false]])
+  $(id).addEventListener('pointerdown',e=>{e.preventDefault(); e.stopPropagation(); closeOffer(ok)});
+// pega-pega: quem pode pegar quem
+function tagValid(t,v){
+  if(t.team===v.team || t.jailed || v.jailed || t.tug || v.tug || t.out>0 || v.out>0 || v.grace>0) return false;
+  const sd = carries(v);
+  return territory(TEAMS[t.team].base,v.x,v.z) || (sd && sd.team===t.team);
+}
+// cabo de guerra
+const tugs = [];
+let actLock = 0;
+function startTug(t,v){
+  const g = {t,v,m:0,st:0.45+Math.random()*0.3,sv:0.45+Math.random()*0.3};
+  if(!t.isPlayer && !v.isPlayer) g.auto = {dur:2+Math.random()*2,win:Math.random()<0.55};
+  tugs.push(g); t.tug = v.tug = g;
+  for(const a of [t,v]) if(!a.isPlayer){a.spd = 0; a.pull = true; a.crouch = false}
+  tone(300,200,0,0.15,'square',0.07);
+  if(t.isPlayer || v.isPlayer){
+    const o = t.isPlayer ? v : t;
+    $('tugName').textContent = 'Cabo de guerra com '+o.name+'!'; $('tug').hidden = false;
+    P.vx = P.vz = 0;
+  }
+}
+function tugTap(){
+  const g = PL.tug; if(!g) return;
+  g.m += (g.t===PL ? 1 : -1)*0.18;
+  tone(420+Math.random()*120,380,0,0.05,'square',0.04);
+}
+function endTug(g,taggerWon){
+  tugs.splice(tugs.indexOf(g),1); g.t.tug = g.v.tug = null;
+  if(g.t.isPlayer || g.v.isPlayer){$('tug').hidden = true; actLock = performance.now()+1200}
+  for(const a of [g.t,g.v]) if(!a.isPlayer){
+    a.pull = false; a.node = null; a.target = null;
+    a.path = a.carry ? homeEntry(a) : []; a.state = a.carry ? 'carry' : a.role==='def' ? 'patrol' : 'next';
+  }
+  if(taggerWon){sendToJail(g.v,g.t.team); g.t.grace = 1}
+  else{
+    g.v.grace = 2.5; g.t.out = 1.5;
+    toast(who(g.v)+(g.v.isPlayer?' escapou de ':' escapou de ')+(g.t.isPlayer?'você':g.t.name)+'!');
+    if(g.v.isPlayer) tone(660,990,0,0.15,'sine',0.08);
+  }
+}
+function updateTugs(dt){
+  for(const g of tugs.slice()){
+    if(g.auto) g.m += ((g.auto.win?1:-1)/g.auto.dur+(Math.random()-0.5)*1.5)*dt;
+    else{
+      if(!g.t.isPlayer) g.m += g.st*dt*(0.6+Math.random()*0.8);
+      if(!g.v.isPlayer) g.m -= g.sv*dt*(0.6+Math.random()*0.8);
+    }
+    if(g.t.isPlayer || g.v.isPlayer){
+      const o = g.t.isPlayer ? g.v : g.t;
+      P.heading = Math.atan2(o.x-P.x,o.z-P.z); P.vx = P.vz = 0;
+      const blueAdv = g.t.team==='blue' ? g.m : -g.m;
+      $('tugMark').style.left = (50-Math.max(-1,Math.min(1,blueAdv))*46)+'%';
+    }
+    if(g.m>=1 || g.m<=-1) endTug(g,g.m>=1);
+  }
+}
+// cérebro dos robôs
+function chaseMove(n,tx,tz,sp,dt){
+  const d = Math.hypot(tx-n.x,tz-n.z);
+  if(d<10 && clearLine(n.x,n.z,tx,tz,0.2)){
+    n.path = []; n.node = null;
+    const dx = tx-n.x, dz = tz-n.z;
+    n.spd += (sp-n.spd)*Math.min(1,dt*5);
+    slideBot(n,dx/d*n.spd*dt,dz/d*n.spd*dt); turnTo(n,Math.atan2(dx,dz),dt);
+  }else{
+    n.repath = (n.repath||0)-dt;
+    if(n.repath<=0 || !n.path.length){n.repath = 0.8; const g = nearestNode(tx,tz); if(g){n.node = null; n.path = pathTo(n,g)}}
+    follow(n,sp,dt);
+  }
+}
 function updateBot(n,dt){
-  if(n.out>0){n.out -= dt; n.spd *= Math.exp(-dt*8); if(n.out<=0) n.state = n.role==='def'?'patrol':'next'; return}
+  n.grace -= dt;
+  if(n.tug){const o = n.tug.t===n ? n.tug.v : n.tug.t; turnTo(n,Math.atan2(o.x-n.x,o.z-n.z),dt); n.spd *= Math.exp(-dt*10); return}
+  if(n.jailed){
+    n.spd *= Math.exp(-dt*8); n.jailT += dt;
+    [n.x,n.z] = jailPos(n.jailed,n.slot);
+    turnTo(n,Math.PI/2,dt);
+    if(Math.random()<dt*0.3) n.wave = 1;
+    if(n.jailT>n.hintT){
+      if(n.team==='red'){if(!offer && sandals.red.spot) makeOffer(n); else n.hintT = n.jailT+5}
+      else if(sandals.blue.spot){TEAMS.red.memo.hint = sandals.blue.spot.name; freeFromJail(n,n.name+' deu uma dica para o Vermelho e saiu da cadeia.')}
+      else n.hintT = n.jailT+10;
+    }
+    return;
+  }
+  if(n.out>0){n.out -= dt; n.spd *= Math.exp(-dt*8); return}
   if(n.wait>0){n.wait -= dt; n.spd *= Math.exp(-dt*8); return}
-  const pd = Math.hypot(P.x-n.x,P.z-n.z);
-  const threat = carrying || territory('D',P.x,P.z);
-  // atacantes sem a sandália correm atrás de quem está com a vermelha, se estiver perto
-  if(n.role==='atk' && !n.carry && carrying && pd<7 && n.state!=='chase' && clearLine(n.x,n.z,P.x,P.z,0.2)){n.state = 'chase'; n.chaseT = 5; n.crouch = false}
-  if(n.role==='def' && n.state!=='chase' && threat && pd<(carrying?28:22)){n.state = 'chase'; n.chaseT = 1e9; n.path = []}
+  const T = TEAMS[n.team], own = base(n.team), foe = enemyTeam(n.team), e = base(foe);
+  // escolher alguém para perseguir
+  if(n.state!=='chase' && !n.carry){
+    let best = null, bd = n.role==='def' ? 26 : 9;
+    for(const a of agents){
+      if(a.team===n.team || !tagValid(n,a)) continue;
+      if(n.role!=='def' && !(carries(a) && carries(a).team===n.team)) continue;
+      const d = Math.hypot(a.x-n.x,a.z-n.z);
+      if(d<bd && (d>12 || clearLine(n.x,n.z,a.x,a.z,0.2))){bd = d; best = a}
+    }
+    if(best){
+      if(n.state==='rescue' && T.rescuer===n) T.rescuer = null;
+      n.state = 'chase'; n.target = best; n.chaseT = n.role==='def' ? 1e9 : 6; n.path = []; n.node = null; n.crouch = false;
+    }
+  }
+  if(n.role==='atk' && !n.carry && ['next','toSpot','search','look','leave'].includes(n.state) && (!T.rescuer || T.rescuer===n) &&
+     agents.some(a=>a.team===n.team && a.jailed===e.id)){
+    T.rescuer = n; n.spot = null; n.crouch = false; n.path = pathTo(n,e.id+':jail'); n.state = 'rescue';
+  }
   switch(n.state){
     case 'next': nextSpot(n); break;
+    case 'rescue': {
+      const mate = agents.find(a=>a.team===n.team && a.jailed===e.id);
+      if(!mate){T.rescuer = null; n.state = 'next'; n.path = []; n.node = null; break}
+      if(n.path.length) follow(n,4.6,dt); else{steer(n,mate.x,mate.z,3,dt); n.node = null}
+      break;
+    }
     case 'toSpot':
       if(follow(n,3.8,dt)){
-        if(n.spot.c){n.state = 'search'; n.searchT = 1.4; n.crouch = true; const cs = CONTAINERS.find(c=>c.b.id==='A' && c.sp===n.spot); if(cs) openContainer(cs)}
+        if(n.spot.c){n.state = 'search'; n.searchT = 1.4; n.crouch = true; const cs = CONTAINERS.find(c=>c.b.id===e.id && c.sp===n.spot); if(cs) openContainer(cs)}
         else n.state = 'look';
       }
       break;
     case 'search':
-      n.searchT -= dt; turnTo(n,Math.atan2(blockById('A').x+n.spot.p[0]-n.x,blockById('A').z+n.spot.p[1]-n.z),dt);
+      n.searchT -= dt; turnTo(n,Math.atan2(e.x+n.spot.p[0]-n.x,e.z+n.spot.p[1]-n.z),dt);
       if(n.searchT<=0){n.crouch = false; n.state = 'look'}
       break;
     case 'look': {
-      const sd = sandals.blue;
-      if(!sd.holder && sd.spot===n.spot){grabBlue(n); break}
-      redMemo.checked.add(n.spot.id); n.spot = null;
+      const sd = sandals[foe];
+      if(!sd.holder && sd.spot===n.spot){grabSandal(n,sd); break}
+      T.memo.checked.add(n.spot.id); n.spot = null;
       n.path = n.back; n.state = 'leave';
       break;
     }
     case 'leave': if(follow(n,3.8,dt)) n.state = 'next'; break;
     case 'carry':
+      if(!n.path.length) n.path = homeEntry(n);
       follow(n,5.0,dt);
-      if(inBlock('D',n.x,n.z)){
-        loseBlue(n);
-        score.red++; $('sr').textContent = score.red;
-        toast('Ponto do Time Vermelho!','red'); n.wave = 2; tone(392,330,0,0.3,'triangle',0.12); tone(330,262,0.3,0.45,'triangle',0.12);
-        n.state = 'next'; n.wait = 1.5;
-        match.phase = 'pause'; setTimeout(()=>{if(match.on) newRound()},2800);
-      }
+      if(inBlock(own.id,n.x,n.z)) botScore(n);
       break;
     case 'patrol': {
       if(!n.path.length){
-        const d = blockById('D'), c = [[15.3,9.3],[-15.3,9.3],[-15.3,-9.3],[15.3,-9.3]];
-        n.pi = ((n.pi||0)+1)%4; n.path = pathTo(n,ringId(d,c[n.pi]));
+        const c = [[15.3,9.3],[-15.3,9.3],[-15.3,-9.3],[15.3,-9.3]];
+        n.pi = (n.pi||0)+1;
+        const guard = agents.some(a=>a.jailed===own.id);
+        n.path = pathTo(n,guard && n.pi%2 ? own.id+':hall' : ringId(own,c[(n.pi>>1)%4]));
+        if(guard && n.pi%2===0) n.wait = 1.5;
       }
       follow(n,2.4,dt);
       break;
     }
     case 'chase': {
-      n.chaseT -= dt;
-      const still = n.role==='def' ? threat && pd<40 : carrying && pd<12;
-      if(!still || n.chaseT<=0){n.state = n.role==='def'?'patrol':'next'; n.node = null; n.path = []; break}
-      const sp = n.role==='def' ? 5.9 : 5.4;
-      if(pd<10 && clearLine(n.x,n.z,P.x,P.z,0.2)){
-        n.path = []; n.node = null;
-        const dx = P.x-n.x, dz = P.z-n.z;
-        n.spd += (sp-n.spd)*Math.min(1,dt*5);
-        slideBot(n,dx/pd*n.spd*dt,dz/pd*n.spd*dt); turnTo(n,Math.atan2(dx,dz),dt);
-      }else{
-        n.repath = (n.repath||0)-dt;
-        if(n.repath<=0 || !n.path.length){n.repath = 0.8; const g = nearestNode(P.x,P.z); if(g){n.node = null; n.path = pathTo(n,g)}}
-        follow(n,sp,dt);
-      }
+      const tg = n.target; n.chaseT -= dt;
+      const sd = tg && carries(tg);
+      const still = tg && !tg.jailed && !tg.tug && n.chaseT>0 && Math.hypot(tg.x-n.x,tg.z-n.z)<40 &&
+        (n.role==='def' ? territory(own.id,tg.x,tg.z) || (sd && sd.team===n.team) : sd && sd.team===n.team);
+      if(!still){n.state = n.role==='def' ? 'patrol' : 'next'; n.target = null; n.node = null; n.path = []; break}
+      chaseMove(n,tg.x,tg.z,n.role==='def' ? 5.9 : 5.4,dt);
       break;
     }
   }
-  // pega-pega com o jogador
-  if(match.on && pd<0.95 && P.y<1.2){
-    if(n.carry || (territory('A',n.x,n.z) && !(carrying || territory('D',P.x,P.z)))) tagBot(n);
-    else if((carrying || territory('D',P.x,P.z)) && graceP<=0) tagPlayer(n);
+}
+// contato entre dois jogadores: resgate ou pega-pega
+function contacts(){
+  for(let i=0;i<agents.length;i++) for(let j=i+1;j<agents.length;j++){
+    const a = agents[i], b = agents[j];
+    if(Math.hypot(a.x-b.x,a.z-b.z)>0.95) continue;
+    if((a.isPlayer || b.isPlayer) && P.y>1.2) continue;
+    if(a.team===b.team){
+      const pr = a.jailed && !b.jailed ? a : b.jailed && !a.jailed ? b : null, r = pr===a ? b : a;
+      if(pr && !r.tug && !r.out){
+        freeFromJail(pr,(r.isPlayer ? 'Você salvou ' : r.name+' salvou ')+(pr.isPlayer ? 'você' : pr.name)+'!');
+        tone(784,1046,0,0.2,'triangle',0.1);
+        if(TEAMS[r.team].rescuer===r) TEAMS[r.team].rescuer = null;
+        if(!r.isPlayer && r.state==='rescue'){r.state = 'next'; r.path = []; r.node = null}
+      }
+      continue;
+    }
+    if(tagValid(a,b)) startTug(a,b); else if(tagValid(b,a)) startTug(b,a);
   }
 }
 
@@ -1508,8 +1735,6 @@ const match = {on:false,t:MATCH_TIME,beep:10,phase:'hide',ht:0,ct:0};
 function fmt(t){t = Math.max(0,Math.ceil(t)); return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
 function startMatch(){
   score.blue = score.red = 0; $('sb').textContent = 0; $('sr').textContent = 0;
-  if(carrying){carrying = null; beam.visible = false; glow.intensity = 0}
-  for(const n of bots) if(n.carry) loseBlue(n);
   match.t = MATCH_TIME; match.beep = 10; match.on = true;
   $('menu').hidden = true; $('end').hidden = true;
   newRound();
@@ -1531,12 +1756,14 @@ function nearestHideSpot(){
 function newRound(){
   busy = false;
   if(carrying){carrying = null; beam.visible = false; glow.intensity = 0}
-  for(const n of bots) n.carry = false;
-  blueBeam.visible = false;
+  for(const sd of Object.values(sandals)) sd.beam.visible = false;
+  tugs.length = 0; $('tug').hidden = true; closeOffer(false);
+  for(const a of agents) Object.assign(a,{jailed:null,tug:null,grace:0,out:0,slot:-1,pull:false});
+  for(const T of Object.values(TEAMS)){T.memo.checked.clear(); T.memo.hint = null; T.rescuer = null}
   const sd = sandals.blue, a = blockById('A');
   sd.spot = null; sd.holder = 'player'; sd.mesh.visible = true; hold = true;
   doll.armR.hand.add(sd.mesh); sd.mesh.position.set(0,-0.1,0.02); sd.mesh.rotation.set(Math.PI/2,0,0);
-  hide(sandals.red); redMemo.checked.clear();
+  hide(sandals.red);
   Object.assign(P,{x:a.x,z:a.z+10,y:0,vx:0,vz:0,vy:0,heading:Math.PI}); yaw = 0;
   placeBots();
   match.phase = 'hide'; match.ht = HIDE_TIME;
@@ -1562,16 +1789,32 @@ function endMatch(){
 }
 let lastGoal = '';
 function updateMatch(dt){
-  graceP -= dt;
+  PL.grace -= dt; if(PL.out>0) PL.out -= dt;
+  const playing = match.on && match.phase==='play';
+  if(playing) updateTugs(dt);
   for(const n of bots){
-    if(match.on && match.phase==='play') updateBot(n,dt); else n.spd *= Math.exp(-dt*8);
+    if(playing) updateBot(n,dt); else n.spd *= Math.exp(-dt*8);
     const d = Math.hypot(P.x-n.x,P.z-n.z);
     detail(n.D,d);
-    if(d<2 && n.out<=0) pushPlayer(n.x,n.z,n.r);
+    if(d<2 && !n.tug) pushPlayer(n.x,n.z,n.r);
     n.lookY = 0; poseHuman(n,dt);
     n.D.root.position.set(n.x,0,n.z); n.D.root.rotation.y = n.heading;
   }
-  if(carrying || bots.some(n=>n.carry)) blueBeam.material.opacity = beam.material.opacity = 0.28+Math.sin(performance.now()*0.008)*0.1;
+  if(playing){
+    contacts();
+    if(PL.jailed){
+      PL.jailT += dt;
+      const b = blockById(PL.jailed);
+      P.x = Math.max(b.x+JAIL.x0+0.3,Math.min(b.x+JAIL.x1-0.3,P.x)); P.z = Math.max(b.z+JAIL.z0+0.3,Math.min(b.z+JAIL.z1-0.3,P.z));
+    }
+    for(const sd of Object.values(sandals)) if(!sd.holder && !sd.spot && sd.lastSpot && (sd.ground = (sd.ground||0)+dt)>10){
+      putSandal(sd,sd.lastSpot);
+      if(sd.team==='red') toast('A sandália vermelha voltou para o esconderijo.');
+    }
+    if(offer){offer.t -= dt; if(offer.t<=0 || !offer.n.jailed) closeOffer(false)}
+  }
+  const pulse = 0.28+Math.sin(performance.now()*0.008)*0.1;
+  beam.material.opacity = sandals.blue.beam.material.opacity = sandals.red.beam.material.opacity = pulse;
   // portas dos elevadores e tampas
   for(const e of elevators){
     const near_ = [P,...bots].some(o=>Math.hypot(o.x-e.x,o.z-e.z)<2.4);
@@ -1605,12 +1848,18 @@ function updateMatch(dt){
     if(match.t<match.beep && match.t>0){match.beep = Math.floor(match.t); tone(880,880,0,0.08,'sine',0.06)}
     if(match.t<=0) endMatch();
   }
-  const thief = bots.find(n=>n.carry);
+  const thief = bots.find(n=>n.carry && n.team==='red'), mateC = bots.find(n=>n.carry && n.team==='blue');
+  const mateJ = bots.find(n=>n.team==='blue' && n.jailed);
   const g = !match.on ? '' : match.phase==='hide' ? 'Esconda a sua sandália num dos círculos azuis · '+Math.ceil(match.ht)+' s'
     : match.phase==='count' ? 'Valendo em '+Math.ceil(match.ct)+'…'
     : match.phase==='pause' ? 'Nova rodada…'
+    : PL.tug ? 'Cabo de guerra! Toque rápido em Puxar!'
+    : PL.jailed ? 'Você está na cadeia. Espere um colega te salvar ou toque em Dar dica'
+    : PL.out>0 ? 'Você perdeu o cabo de guerra…'
     : carrying ? 'Leve a sandália vermelha para o Bloco A e largue lá dentro'
     : thief ? thief.name+' está com a sua sandália! Alcance antes do Bloco D'
+    : mateC ? mateC.name+' está com a sandália vermelha! Proteja até o Bloco A'
+    : mateJ ? mateJ.name+' está na cadeia do Bloco D. Encoste para salvar'
     : sandals.red.holder===null && sandals.red.spot===null ? 'Pegue a sandália vermelha de novo e leve para o Bloco A'
     : 'Ache a sandália vermelha no Bloco D e traga para o Bloco A';
   if(g!==lastGoal){lastGoal = g; goal(g); $('goal').hidden = !g}
@@ -1676,6 +1925,7 @@ function resize(){
 addEventListener('resize',resize); resize();
 
 function where(){
+  if(PL.jailed) return 'Cadeia · Bloco '+PL.jailed;
   for(const b of BLOCKS) if(inBlock(b.id,P.x,P.z)) return 'Bloco '+b.id+(Math.abs(P.x-b.x)<HALL ? ' · hall' : b.id==='A'?' · base Azul':b.id==='D'?' · base Vermelha':' · garagem');
   if(Math.abs(P.x-COURT.x)<COURT.w/2+2 && Math.abs(P.z-COURT.z)<COURT.d/2+2) return 'Quadra';
   if(P.x>0) return 'Rua';
@@ -1690,8 +1940,9 @@ const clock = new THREE.Clock();
 function frame(){
   const dt = Math.min(clock.getDelta(),0.05);
 
-  let ix = match.on ? joy.vx : 0, iy = match.on ? joy.vy : 0;
-  if(match.on){
+  const free = canMove();
+  let ix = free ? joy.vx : 0, iy = free ? joy.vy : 0;
+  if(free){
     if(keys.KeyA||keys.ArrowLeft) ix -= 1;
     if(keys.KeyD||keys.ArrowRight) ix += 1;
     if(keys.KeyW||keys.ArrowUp) iy -= 1;
@@ -1734,7 +1985,7 @@ function frame(){
 
   near = null; searchSpot = null;
   hideAt = match.on && match.phase==='hide' && hold ? nearestHideSpot() : null;
-  if(match.on && match.phase==='play' && !carrying && !busy){
+  if(match.on && match.phase==='play' && !carrying && !busy && !PL.jailed && !PL.tug){
     const r = sandals.red, b = sandals.blue;
     if(!r.holder && r.mesh.visible && Math.hypot(r.mesh.position.x-P.x,r.mesh.position.z-P.z)<1.3 && Math.abs(r.mesh.position.y-P.y)<1.2) near = r;
     else{
@@ -1745,7 +1996,7 @@ function frame(){
     }
   }
   updateMatch(dt);
-  const actEl = $('act'), label = hideAt ? 'Esconder' : carrying ? 'Largar' : near ? 'Pegar' : searchSpot ? 'Procurar' : '';
+  const actEl = $('act'), label = !match.on ? '' : PL.tug ? 'Puxar!' : PL.jailed && match.phase==='play' ? (PL.jailT>1.5 ? 'Dar dica' : '') : hideAt ? 'Esconder' : carrying ? 'Largar' : near ? 'Pegar' : searchSpot ? 'Procurar' : '';
   if(actEl.textContent!==label && label) actEl.textContent = label;
   actEl.hidden = !label;
   if(carrying) beam.material.opacity = 0.28+Math.sin(performance.now()*0.008)*0.1;
