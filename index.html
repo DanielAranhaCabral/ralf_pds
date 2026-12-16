@@ -906,25 +906,27 @@ function kidSkinMat(look,female){
   });
   const pdsTex = canvasTex(128,64,(g,w,h)=>{g.clearRect(0,0,w,h); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 44px system-ui,sans-serif'; g.fillText('PDS',w/2,h/2+3)});
   numTex.colorSpace = pdsTex.colorSpace = THREE.NoColorSpace;
-  const U = {uShirt:{value:new THREE.Color(look.shirt)},uShorts:{value:new THREE.Color(look.shorts||'#2b2b2b')},uTrim:{value:new THREE.Color(look.trim||'#ffffff')},
-    uNum:{value:numTex},uPds:{value:pdsTex},uSkinInv:{value:new THREE.Color(look.skin).multiplyScalar(1/0.72)}};
+  const U = {uShirt:{value:new THREE.Color(look.shirt)},uShorts:{value:new THREE.Color(look.pants||look.shorts||'#2b2b2b')},
+    uTrim:{value:new THREE.Color(look.num ? look.trim||'#ffffff' : new THREE.Color(look.shirt).multiplyScalar(0.8))},
+    uNum:{value:numTex},uPds:{value:pdsTex},uSkinInv:{value:new THREE.Color(look.skin).multiplyScalar(1/0.72)},
+    uLow:{value:look.pants?0.1:0.66},uStripe:{value:look.stripe?1:0},uLogo:{value:look.num?1:0}};
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms,U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 bindPos; varying vec3 vB; varying vec3 vBN;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvB = bindPos; vBN = normal;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>',`#include <common>
-      varying vec3 vB; varying vec3 vBN; uniform vec3 uShirt,uShorts,uTrim,uSkinInv; uniform sampler2D uNum,uPds; float cloth;`)
+      varying vec3 vB; varying vec3 vBN; uniform vec3 uShirt,uShorts,uTrim,uSkinInv; uniform sampler2D uNum,uPds; uniform float uLow,uStripe,uLogo; float cloth;`)
       .replace('#include <map_fragment>',`#include <map_fragment>
       float ax = abs(vB.x), y = vB.y;
       float collar = 1.455+ax*0.55;
       float shirt = step(0.985,y)*step(y,collar)*step(ax,0.405);
-      float shorts = step(0.66,y)*step(y,0.985)*step(ax,0.3);
+      float shorts = step(uLow,y)*step(y,0.985)*step(ax,0.3);
       cloth = max(shirt,shorts);
       vec3 cl = shirt>0.5 ? uShirt : uShorts;
       float trim = shirt*(step(0.375,ax)+step(collar-0.018,y)*step(ax,0.2));
-      trim = max(trim,shorts*step(0.185,ax)*step(ax,0.205));
+      trim = max(trim,uStripe*shorts*step(0.185,ax)*step(ax,0.205));
       if(shirt>0.5 && vBN.z<-0.25 && ax<0.16 && y>1.1 && y<1.4) trim = max(trim,texture2D(uNum,vec2((0.16-vB.x)/0.32,(y-1.1)/0.3)).a);
-      if(shirt>0.5 && vBN.z>0.3 && vB.x>-0.16 && vB.x<-0.04 && y>1.31 && y<1.37) trim = max(trim,texture2D(uPds,vec2((-0.04-vB.x)/-0.12+1.0,(y-1.31)/0.06)).a);
+      if(uLogo>0.5 && shirt>0.5 && vBN.z>0.3 && vB.x>-0.16 && vB.x<-0.04 && y>1.31 && y<1.37) trim = max(trim,texture2D(uPds,vec2((-0.04-vB.x)/-0.12+1.0,(y-1.31)/0.06)).a);
       cl = mix(cl,uTrim,clamp(trim,0.,1.));
       float sh = dot(diffuseColor.rgb,vec3(0.333))/dot(uSkinInv*0.72,vec3(0.333));
       diffuseColor.rgb = mix(diffuseColor.rgb,cl*mix(1.0,clamp(sh,0.75,1.1),0.5),cloth);`)
@@ -947,7 +949,7 @@ const HAVAIANA = (()=>{
   return {sole,top,straps:mergeGeometries([strap(1),strap(-1),new THREE.SphereGeometry(0.012,6,4).translate(0,0.03,0.11)])};
 })();
 function makeKid(look){
-  const female = /curly|pony|buns/.test(look.style||'');
+  const female = /curly|pony|buns/.test(look.style||'') || !!look.longHair, adult = (look.scale||1)>1.05;
   const src = KA.base[female?'f':'m'];
   const model = KA.clone(src.scene), root = new THREE.Group();
   const bones = {}; model.traverse(o=>{if(o.isBone) bones[o.name] = o});
@@ -973,7 +975,7 @@ function makeKid(look){
   body.geometry = body.geometry.clone(); body.geometry.setAttribute('bindPos',new THREE.BufferAttribute(bp,3));
   // cabelo: malha própria presa ao esqueleto desta criança
   const style = look.style||'short';
-  const hk = style==='buzz' ? 'buzzed' : style==='buns' ? 'buns' : style==='curly'||style==='pony' ? 'long' : look.hat ? 'buzzed' : 'simpleparted';
+  const hk = style==='buzz' ? 'buzzed' : style==='buns' ? 'buns' : style==='curly'||style==='pony'||female ? 'long' : look.hat ? 'buzzed' : 'simpleparted';
   KA.hair[hk].scene.traverse(o=>{
     if(!o.isSkinnedMesh) return;
     const hm = new THREE.SkinnedMesh(o.geometry,new THREE.MeshStandardMaterial({map:hk==='long'||hk==='buns'?KA.tex.h2:KA.tex.h1,roughness:0.7,
@@ -1006,9 +1008,9 @@ function makeKid(look){
     attachAtBind(bones[s>0?'hand_r':'hand_l'],g,[-s*0.78,1.45,-0.06],q);
     return g;
   };
-  const sc = KS*(look.scale||1);
+  const sc = adult ? 0.93*look.scale/1.12 : KS*(look.scale||1);
   const handR = hand(1), handL = hand(-1);
-  bones.Head.scale.setScalar(1.3);
+  bones.Head.scale.setScalar(adult ? 1 : 1.3);
   handR.scale.multiplyScalar(1/sc); handL.scale.multiplyScalar(1/sc);
   model.scale.setScalar(sc); model.position.y = 0.022*flen*sc;
   root.add(model); scene.add(root);
@@ -1078,6 +1080,15 @@ function kidPose(D,s,dt){
     _v1.set(0,1,0.25).applyQuaternion(D.root.quaternion); aimBone(B.neck_01,B.Head,_v1,s.pl*0.6);
     _v1.set(0,-0.1,1).applyQuaternion(D.root.quaternion);
     for(const sd of ['l','r']){aimBone(B['upperarm_'+sd],B['lowerarm_'+sd],_v1,s.pl); aimBone(B['lowerarm_'+sd],B['hand_'+sd],_v1,s.pl)}
+  }
+  // moradores: idoso curvado, segurando a coleira, a sacola, e o chute na bola
+  if(s.old || s.leash || s.bag || s.kick){
+    D.root.updateMatrixWorld(true);
+    const q = D.root.quaternion;
+    if(s.old){_v1.set(0,1,0.3).applyQuaternion(q); aimBone(B.spine_02,B.spine_03,_v1,0.6); aimBone(B.spine_03,B.neck_01,_v1,0.5)}
+    if(s.leash){_v1.set(0.15,-0.75,0.65).applyQuaternion(q); aimBone(B.upperarm_r,B.lowerarm_r,_v1,0.75); _v1.set(0,-0.3,1).applyQuaternion(q); aimBone(B.lowerarm_r,B.hand_r,_v1,0.7)}
+    if(s.bag){_v1.set(0.12,-1,0.02).applyQuaternion(q); aimBone(B.upperarm_l,B.lowerarm_l,_v1,0.8); aimBone(B.lowerarm_l,B.hand_l,_v1,0.8)}
+    if(s.kick>0.01){_v1.set(0,-0.45,1).applyQuaternion(q); aimBone(B.thigh_r,B.calf_r,_v1,s.kick); aimBone(B.calf_r,B.foot_r,_v1,s.kick)}
   }
   // sandália erguida na mão direita / acenando da cadeia
   const up = Math.max(s.carry,s.wave);
@@ -1554,7 +1565,7 @@ function pickNext(n,street){
 const people = [], dogs = [], walkers = [];
 const _w1 = new THREE.Vector3(), _w2 = new THREE.Vector3();
 function person(look,o={}){
-  const n = {D:makeDoll(look),x:0,z:0,heading:0,spd:0,phase:Math.random()*6,t:Math.random()*9,seed:Math.random()*6,
+  const n = {D:(KIDS?makeKid:makeDoll)(look),x:0,z:0,heading:0,spd:0,phase:Math.random()*6,t:Math.random()*9,seed:Math.random()*6,
     wait:0,block:0,blink:0,blinkT:1+Math.random()*3,lookX:0,lookY:0,wave:0,kick:0,r:0.3*(look.scale||1),...o};
   people.push(n); return n;
 }
@@ -1742,7 +1753,7 @@ function poseHuman(n,dt){
   const cw = sm('cw',n.crouch), pl = sm('plw',n.pull), sit = sm('sitW',n.jailed && n.wave<=0,4);
   const cel = Math.min(1,n.dance*2), lunge = Math.sin(clamp01(n.lunge/0.35)*Math.PI);
   const shake = pl*Math.sin(n.t*34+n.seed)*0.03, dance = Math.sin(n.t*9);
-  if(D.real){kidPose(D,{spd,g:1,pl,crouch:cw,sit,cel,lunge,scared:n.scared>0,carry:n.carry?1:0,wave,land:0},dt); return}
+  if(D.real){kidPose(D,{spd,g:1,pl,crouch:cw,sit,cel,lunge,scared:n.scared>0,carry:n.carry?1:0,wave,land:0,leash:n.dog?1:0,bag:n.bag?1:0,kick,old:n.old?1:0},dt); return}
   let hipY = 0.78-wW*(0.07+0.01*wR)-wW*((1-wR)*0.022*c2+wR*0.04*c2)+idle*0.004*br+cel*Math.abs(dance)*0.09;
   hipY = lerp(hipY,0.62,pl); hipY = lerp(hipY,0.44,cw); hipY = lerp(hipY,0.2,sit);
   D.hips.position.y = hipY;
@@ -1838,7 +1849,8 @@ function updateLife(dt){
       let rel = Math.atan2(dx,dz)-n.heading; rel = Math.atan2(Math.sin(rel),Math.cos(rel));
       n.lookY = d<6 && Math.abs(rel)<1.7 ? Math.max(-1,Math.min(1,rel)) : 0;
     }
-    poseHuman(n,dt);
+    n.pdt = (n.pdt||0)+dt;
+    if(!n.D.real || d<40 || n.pdt>0.2){poseHuman(n,n.pdt); n.pdt = 0}
     n.D.root.position.set(n.x,0,n.z); n.D.root.rotation.y = n.heading;
   }
   for(const g of dogs){
