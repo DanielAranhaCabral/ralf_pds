@@ -8,7 +8,8 @@ import {prune, resample, quantize, meshopt, dedup} from '@gltf-transform/functio
 import {MeshoptEncoder} from 'meshoptimizer';
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder});
-const W = '../w/', OUT = process.argv[2];
+const W = process.env.KIDS_SRC || '../w/', OUT = process.argv[2], ONLY = process.argv[3];
+import {readFileSync} from 'fs';
 const KEEP_ATTR = ['POSITION','NORMAL','TEXCOORD_0','JOINTS_0','WEIGHTS_0'];
 
 async function body(file,out,female){
@@ -25,6 +26,18 @@ async function body(file,out,female){
         if(v[2]>0.04 && w>0){v[2] = v[2]-(v[2]-0.04)*0.75*w; a.setElement(i,v)}
       }
     }
+  }
+  // piscada feita no Blender (tools/face-blink-blender.py): vira um morph target "blink" no corpo e nos cílios
+  const blink = JSON.parse(readFileSync(new URL('face/'+file.replace('.gltf','_blink.json'),import.meta.url)));
+  for(const n of root.listNodes()){
+    const b = blink[n.getName()], mesh = n.getMesh();
+    if(!b || !mesh || !Object.keys(b.delta).length) continue;
+    const p = mesh.listPrimitives()[0], cnt = p.getAttribute('POSITION').getCount(), arr = new Float32Array(cnt*3);
+    if(cnt!==b.count) throw new Error('vértices diferentes em '+n.getName());
+    for(const [i,d] of Object.entries(b.delta)) arr.set(d,i*3);
+    const acc = doc.createAccessor().setType('VEC3').setArray(arr).setBuffer(root.listBuffers()[0]);
+    p.addTarget(doc.createPrimitiveTarget('blink').setAttribute('POSITION',acc));
+    mesh.setWeights([0]).setExtras({...mesh.getExtras(),targetNames:['blink']});
   }
   for(const t of root.listTextures()) t.dispose();
   for(const m of root.listMaterials()) m.setNormalTexture(null);
@@ -69,5 +82,5 @@ async function finish(doc,out,anim){
 }
 await body('Superhero_Male_FullBody.gltf','kid_m.glb',false);
 await body('Superhero_Female_FullBody.gltf','kid_f.glb',true);
-for(const h of ['Hair_SimpleParted','Hair_Buzzed','Hair_Long','Hair_Buns','Hair_BuzzedFemale']) await hair(h+'.gltf',h.replace('Hair_','hair_').toLowerCase()+'.glb');
-await anims('anims.glb');
+if(ONLY!=='bodies') for(const h of ['Hair_SimpleParted','Hair_Buzzed','Hair_Long','Hair_Buns','Hair_BuzzedFemale']) await hair(h+'.gltf',h.replace('Hair_','hair_').toLowerCase()+'.glb');
+if(ONLY!=='bodies') await anims('anims.glb');

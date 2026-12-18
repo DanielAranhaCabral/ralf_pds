@@ -21,6 +21,10 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #goal{max-width:100%;background:#14254acc;color:var(--paper);padding:4px 12px;border-radius:12px;font-size:14px}
 #toast{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%) scale(.9);z-index:4;background:var(--navy);color:var(--paper);padding:12px 20px;border-radius:16px;font-size:18px;font-weight:800;text-align:center;max-width:86vw;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
 #toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#toast{transition:opacity .18s ease-out,transform .32s cubic-bezier(.3,1.7,.5,1)}
+#score .bump{display:inline-block;animation:bump .5s cubic-bezier(.3,1.8,.5,1)}
+@keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.45)}100%{transform:scale(1)}}
+.btn{transition:transform .08s ease-out}
 #toast.big{font-size:28px;background:#2d6cdf}
 #flash{position:fixed;inset:0;z-index:1;pointer-events:none}
 #flash.on{animation:fl .9s ease-out 2}
@@ -898,6 +902,7 @@ const KS = 0.74;            // escala do corpo adulto para o de uma criança de 
 const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m1 = new THREE.Matrix4();
 const _a1 = new THREE.Vector3(), _a2 = new THREE.Vector3(), _aq = new THREE.Quaternion(), _aq2 = new THREE.Quaternion();
 // roupa pintada no corpo pelo shader, usando a posição de repouso (metros do modelo adulto, y para cima, frente +z, esquerda +x)
+const RIM = 0.22;
 function kidSkinMat(look,female){
   const mat = new THREE.MeshStandardMaterial({map:KA.tex[female?'f':'m'],normalMap:KA.tex[female?'fn':'mn'],roughness:0.62,metalness:0});
   mat.color.set(look.skin).multiplyScalar(1/0.72);
@@ -910,13 +915,15 @@ function kidSkinMat(look,female){
   const U = {uShirt:{value:new THREE.Color(look.shirt)},uShorts:{value:new THREE.Color(look.pants||look.shorts||'#2b2b2b')},
     uTrim:{value:new THREE.Color(look.num ? look.trim||'#ffffff' : new THREE.Color(look.shirt).multiplyScalar(0.8))},
     uNum:{value:numTex},uPds:{value:pdsTex},uSkinInv:{value:new THREE.Color(look.skin).multiplyScalar(1/0.72)},
-    uLow:{value:look.pants?0.1:0.66},uStripe:{value:look.stripe?1:0},uLogo:{value:look.num?1:0}};
+    uLow:{value:look.pants?0.1:0.66},uStripe:{value:look.stripe?1:0},uLogo:{value:look.num?1:0},
+    uRim:{value:RIM},uRimCol:{value:new THREE.Color('#ffcf9e')}};
+  mat.userData.U = U;
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms,U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 bindPos; varying vec3 vB; varying vec3 vBN;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvB = bindPos; vBN = normal;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>',`#include <common>
-      varying vec3 vB; varying vec3 vBN; uniform vec3 uShirt,uShorts,uTrim,uSkinInv; uniform sampler2D uNum,uPds; uniform float uLow,uStripe,uLogo; float cloth;`)
+      varying vec3 vB; varying vec3 vBN; uniform vec3 uShirt,uShorts,uTrim,uSkinInv,uRimCol; uniform sampler2D uNum,uPds; uniform float uLow,uStripe,uLogo,uRim; float cloth;`)
       .replace('#include <map_fragment>',`#include <map_fragment>
       float ax = abs(vB.x), y = vB.y;
       float collar = 1.455+ax*0.55;
@@ -932,7 +939,9 @@ function kidSkinMat(look,female){
       float sh = dot(diffuseColor.rgb,vec3(0.333))/dot(uSkinInv*0.72,vec3(0.333));
       diffuseColor.rgb = mix(diffuseColor.rgb,cl*mix(1.0,clamp(sh,0.75,1.1),0.5),cloth);`)
       .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal = normalize(mix(normal,nonPerturbedNormal,cloth));')
-      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor,0.9,cloth);');
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor,0.9,cloth);')
+      // luz de contorno (fresnel): destaca a silhueta contra o chão; mais forte em quem você pode pegar
+      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += uRimCol*uRim*pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),3.0);');
   };
   return mat;
 }
@@ -1019,7 +1028,8 @@ function makeKid(look){
   for(const [k,c] of Object.entries(KA.clips)){const a = mixer.clipAction(c); a.timeScale = 0; acts[k] = {a,t:0,w:0,on:false}}
   return {real:true,root,body:model,model,bones,mixer,acts,ph:Math.random(),hitT:9,lungeT:9,
     armR:{hand:handR},armL:{hand:handL},legL:{an:bones.foot_l},legR:{an:bones.foot_r},
-    near:true,lod:{inks:[],bodies:meshes},extras:[]};
+    near:true,lod:{inks:[],bodies:meshes},extras:[],rim:skinM.userData.U,
+    lids:meshes.filter(m=>m.morphTargetDictionary && 'blink' in m.morphTargetDictionary),blinkT:1+Math.random()*3,lid:0};
 }
 // gira um osso (na hora) para o seu comprimento apontar na direção d do mundo
 function aimBone(bone,child,d,w){
@@ -1034,7 +1044,19 @@ function aimBone(bone,child,d,w){
   bone.updateWorldMatrix(false,true);
 }
 const LOCO = [['Idle_Loop',0,0],['Walk_Loop',1.2,1.05],['Jog_Fwd_Loop',3.0,1.7],['Sprint_Loop',5.6,2.5]];
+// pálpebras (forma "blink" feita no Blender): pisca a cada poucos segundos; aperta os olhos no esforço e na comemoração
+function kidLids(D,s,dt){
+  if(!D.lids.length) return;
+  D.blinkT -= dt;
+  if(D.blinkT<-0.16) D.blinkT = 2+Math.random()*3.5;
+  const bl = D.blinkT<0 ? Math.sin(-D.blinkT/0.16*Math.PI) : 0;
+  const hold = Math.max((s.pl||0)*0.55, s.cel>0 ? 0.65 : 0);
+  const want = s.scared ? 0 : Math.max(bl,hold);
+  D.lid += (want-D.lid)*Math.min(1,dt*(want>D.lid?40:18));
+  for(const m of D.lids) m.morphTargetInfluences[m.morphTargetDictionary.blink] = D.lid;
+}
 function kidPose(D,s,dt){
+  kidLids(D,s,dt);
   const A = D.acts, w = {};
   let rest = 1;
   const take = (k,x) => {x = Math.max(0,Math.min(1,x))*rest; w[k] = (w[k]||0)+x; rest -= x};
@@ -1261,7 +1283,8 @@ const doll = KIDS ? makeKid({skin:'#c68e5f',hair:'#2a1d14',shirt:'#2d6cdf',short
 // sandálias
 function makeSandal(color){
   const g = new THREE.Group();
-  const sole = new THREE.Mesh(new THREE.BoxGeometry(0.11,0.03,0.27),mat(color));
+  const sole = new THREE.Mesh(new THREE.BoxGeometry(0.11,0.03,0.27),new LMat({color}));
+  g.userData.sole = sole;
   sole.position.y = 0.015; g.add(sole);
   for(const s of [1,-1]){
     const st = new THREE.Mesh(new THREE.BoxGeometry(0.015,0.025,0.13),mat('#ffffff'));
@@ -1318,6 +1341,7 @@ function toast(t,big){
 }
 function flash(){const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on')}
 const goal = t => {$('goal').textContent = t};
+function bump(id){const e = $(id).parentElement; e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump')}
 
 function pick(){
   const sd = sandals.red;
@@ -1325,7 +1349,7 @@ function pick(){
   doll.armR.hand.add(sd.mesh);
   sd.mesh.position.set(0,-0.1,0.02); sd.mesh.rotation.set(Math.PI/2,0,0);
   beam.visible = true; glow.intensity = 6;
-  toast('Você pegou a sandália vermelha!'); flash(); siren();
+  toast('Você pegou a sandália vermelha!'); flash(); siren(); fx('pickup',{x:P.x,y:P.y,z:P.z},true);
 }
 function drop(){
   const sd = carrying; carrying = null; sd.holder = null; sd.ground = 0;
@@ -1335,7 +1359,7 @@ function drop(){
   sd.mesh.rotation.set(0,P.heading,0);
   if(inBlock('A',P.x,P.z)){
     score.blue++; $('sb').textContent = score.blue;
-    toast('Ponto do Time Azul!',true); cheer(); A.cel = 1.8;
+    toast('Ponto do Time Azul!',true); cheer(); A.cel = 1.8; fx('score',{x:P.x,y:P.y,z:P.z},true); bump('sb');
     busy = true;
     match.phase = 'pause';
     setTimeout(()=>{busy = false; if(match.on) newRound()},2800);
@@ -1410,6 +1434,155 @@ function updateDust(dt){
     d.m.scale.setScalar(0.5+(1-f)*1.5); d.m.material.opacity = 0.5*f;
   }
 }
+// ===== sensação de jogo (skill game-feel-and-juice): tabela de feedback por evento, com teto =====
+// cada evento tem um pacote limitado: congelada (hit-stop), tremida da câmera (trauma), vibração, partículas e som.
+// o topo da escala (confete, maior tremida) fica só para o ponto, que é o momento mais raro.
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FX = {
+  grab:   {stop:0.07, trauma:0.30, buzz:35,            p:'spark',    sfx:'grab'},
+  tugTap: {           trauma:0.05, buzz:8,             p:null,       sfx:'creak'},
+  tugWin: {stop:0.09, trauma:0.32, buzz:[30,40,60],    p:'spark',    sfx:'win'},
+  jail:   {           trauma:0.26, buzz:90,            p:'clank',    sfx:'clank'},
+  free:   {           trauma:0.08, buzz:20,            p:'shine',    sfx:'chime'},
+  pickup: {stop:0.05, trauma:0.16, buzz:30,            p:'shine',    sfx:'chime'},
+  stolen: {           trauma:0.22, buzz:[40,60,40],    p:null,       sfx:null},
+  score:  {stop:0.12, trauma:0.45, buzz:[60,50,140],   p:'confetti', sfx:'crowd'},
+  lose:   {           trauma:0.20, buzz:120,           p:null,       sfx:null},
+  land:   {           trauma:0.10, buzz:0,             p:null,       sfx:null},
+};
+const J = {trauma:0, stop:0, lastStop:-9};
+// pos: {x,y,z}; mine: o jogador está envolvido (recebe tudo); senão, só o que ele vê e ouve de perto
+function fx(kind,pos,mine,color){
+  const f = FX[kind], d = Math.hypot(pos.x-P.x,pos.z-P.z), near = mine ? 1 : clamp01(1-d/18);
+  if(f.trauma) J.trauma = Math.min(1,J.trauma+f.trauma*(mine?1:0.45*near));
+  const now = performance.now()/1000;
+  if(mine && f.stop && now-J.lastStop>0.3){J.stop = Math.max(J.stop,f.stop); J.lastStop = now}
+  if(mine && f.buzz && navigator.vibrate) try{navigator.vibrate(f.buzz)}catch(e){}
+  if(f.p && d<45) burst(f.p,pos.x,pos.y??0,pos.z,color);
+  if(f.sfx && near>0.05) SFX[f.sfx](near);
+}
+// sons em camadas (corpo grave + textura de ruído + brilho agudo), com variação de altura para não cansar
+let noiseBuf;
+function noise(t0,dur,f0,f1,vol,type='bandpass',q=1.2){
+  const a = audio(); if(!a) return;
+  if(!noiseBuf){noiseBuf = a.createBuffer(1,a.sampleRate,a.sampleRate); const c = noiseBuf.getChannelData(0); for(let i=0;i<c.length;i++) c[i] = Math.random()*2-1}
+  const s = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain(), t = a.currentTime+t0;
+  s.buffer = noiseBuf; s.loop = true; fl.type = type; fl.Q.value = q;
+  fl.frequency.setValueAtTime(f0,t); fl.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+Math.min(0.012,dur*0.2)); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  s.connect(fl).connect(g).connect(a.destination); s.start(t,Math.random()*0.5); s.stop(t+dur+0.02);
+}
+const vary = (f,p=0.06) => f*(1+(Math.random()*2-1)*p);
+const SFX = {
+  // chinelo batendo no chão: estalo curto + baque baixo
+  step(run,v=1){noise(0,0.045,vary(2600,0.15),1400,0.05*v*(0.6+run*0.6),'bandpass',2); tone(vary(95),60,0,0.05,'sine',0.05*v)},
+  whoosh(v=1){noise(0,0.18,vary(500),2600,0.06*v,'bandpass',1.5)},
+  grab(v=1){SFX.whoosh(v); noise(0.05,0.12,900,300,0.12*v,'lowpass',0.8); tone(vary(140),50,0.05,0.16,'sine',0.22*v)},
+  creak(v=1){noise(0,0.09,vary(700,0.12),500,0.05*v,'bandpass',6)},
+  win(v=1){tone(vary(784,0.02),1046,0,0.2,'triangle',0.1*v); tone(1568,2093,0.05,0.15,'sine',0.04*v); noise(0,0.1,3000,6000,0.03*v,'highpass')},
+  clank(v=1){for(const [f,g] of [[523,0.06],[1307,0.04],[1960,0.03]]) tone(vary(f,0.02),f*0.98,0,0.5,'triangle',g*v); noise(0,0.06,4000,2000,0.08*v,'bandpass',3); tone(110,60,0,0.2,'sine',0.15*v)},
+  chime(v=1){[1047,1319,1568].forEach((f,i)=>tone(vary(f,0.02),f,i*0.06,0.35,'triangle',0.07*v)); noise(0.1,0.3,6000,9000,0.025*v,'highpass')},
+  crowd(v=1){noise(0,1.6,700,1200,0.07*v,'bandpass',0.7); noise(0.15,1.3,1500,2200,0.04*v,'bandpass',0.9)},
+  click(f=1200){tone(f,f*0.8,0,0.035,'sine',0.04)},
+};
+// partículas (skill gamedev-shaders): um único Points com shader próprio; ponto macio ou quadrado (confete), sem discard
+const PN = 240;
+const pGeo = new THREE.BufferGeometry();
+const pPos = new Float32Array(PN*3), pCol = new Float32Array(PN*3), pSize = new Float32Array(PN), pAlpha = new Float32Array(PN), pShape = new Float32Array(PN);
+pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3)); pGeo.setAttribute('aColor',new THREE.BufferAttribute(pCol,3));
+pGeo.setAttribute('aSize',new THREE.BufferAttribute(pSize,1)); pGeo.setAttribute('aAlpha',new THREE.BufferAttribute(pAlpha,1)); pGeo.setAttribute('aShape',new THREE.BufferAttribute(pShape,1));
+const pMat = new THREE.ShaderMaterial({
+  uniforms:{uScale:{value:400}},
+  vertexShader:`attribute vec3 aColor; attribute float aSize, aAlpha, aShape; uniform float uScale;
+    varying vec3 vC; varying float vA, vS;
+    void main(){vC = aColor; vA = aAlpha; vS = aShape; vec4 mv = modelViewMatrix*vec4(position,1.0);
+      gl_PointSize = aAlpha>0.0 ? aSize*uScale/max(0.1,-mv.z) : 0.0; gl_Position = projectionMatrix*mv;}`,
+  fragmentShader:`varying vec3 vC; varying float vA, vS;
+    void main(){float r = length(gl_PointCoord-0.5); float a = mix(smoothstep(0.5,0.18,r),1.0,vS);
+      gl_FragColor = vec4(vC,vA*a);
+      #include <colorspace_fragment>
+    }`,
+  transparent:true, depthWrite:false,
+});
+const pts = new THREE.Points(pGeo,pMat); pts.frustumCulled = false; pts.renderOrder = 5; scene.add(pts);
+const PV = Array.from({length:PN},()=>({vx:0,vy:0,vz:0,life:0,max:1,g:0,drag:0,size:0,spin:0}));
+let pI = 0, pLive = 0;
+const PAL = {confetti:['#2d6cdf','#ffd23f','#ffffff','#8fc9f0','#ff7a59'], shine:['#ffd23f','#fff3b0'], clank:['#bdb5a6','#e8e2d6']};
+const _pc = new THREE.Color();
+function burst(kind,x,y,z,color){
+  const spec = {spark:[16,0.35],shine:[18,0.8],clank:[12,0.6],confetti:[70,1.7]}[kind];
+  for(let i=0;i<spec[0];i++){
+    const k = pI++%PN, v = PV[k], a = Math.random()*Math.PI*2;
+    let px = x, py = y+1, pz = z, h, up;
+    if(kind==='spark'){h = 3+Math.random()*2.5; up = 0.5+Math.random()*1.8; Object.assign(v,{g:6,drag:4,size:0.11})}
+    else if(kind==='shine'){px += Math.cos(a)*0.35; pz += Math.sin(a)*0.35; py = y+0.2+Math.random()*0.4; h = 0.4; up = 1.2+Math.random()*1.2; Object.assign(v,{g:-0.5,drag:2,size:0.09})}
+    else if(kind==='clank'){py = y+0.3; h = 0.8+Math.random()*1.4; up = 0.3+Math.random()*1.2; Object.assign(v,{g:1.5,drag:3,size:i<4?0.05:0.13})}
+    else {py = y+1.6; h = 1.5+Math.random()*2.5; up = 4+Math.random()*3.5; Object.assign(v,{g:5,drag:1.4,size:0.09,spin:6+Math.random()*10})}
+    v.vx = Math.cos(a)*h; v.vz = Math.sin(a)*h; v.vy = up; v.life = v.max = spec[1]*(0.7+Math.random()*0.6);
+    pPos[k*3] = px; pPos[k*3+1] = py; pPos[k*3+2] = pz;
+    const pal = PAL[kind]; _pc.set(color || pal[Math.random()*pal.length|0]);
+    if(kind==='spark' && Math.random()<0.35) _pc.set('#ffffff');
+    pCol[k*3] = _pc.r; pCol[k*3+1] = _pc.g; pCol[k*3+2] = _pc.b;
+    pShape[k] = kind==='confetti' ? 1 : 0; pSize[k] = v.size; pAlpha[k] = 1;
+  }
+  pLive = PN;
+  for(const n of ['aColor','aShape']) pGeo.getAttribute(n).needsUpdate = true;
+}
+function updateJuice(dt){
+  if(pLive<=0) return;
+  let alive = 0;
+  for(let k=0;k<PN;k++){
+    const v = PV[k]; if(v.life<=0){pAlpha[k] = 0; continue}
+    v.life -= dt; alive++;
+    const f = Math.max(0,v.life/v.max), dr = Math.exp(-v.drag*dt);
+    v.vx *= dr; v.vz *= dr; v.vy = v.vy*dr-v.g*dt;
+    pPos[k*3] += v.vx*dt; pPos[k*3+1] = Math.max(0.02,pPos[k*3+1]+v.vy*dt); pPos[k*3+2] += v.vz*dt;
+    pAlpha[k] = v.life>0 ? Math.min(1,f*2.5) : 0;
+    pSize[k] = v.spin ? v.size*(0.35+0.65*Math.abs(Math.sin(v.life*v.spin))) : v.size*(0.6+0.4*f);
+  }
+  pLive = alive;
+  for(const n of ['position','aAlpha','aSize']) pGeo.getAttribute(n).needsUpdate = true;
+}
+// anel no chão embaixo de quem você vai pegar (shader: anel macio + traços girando), e contorno amarelo nele
+const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.5),new THREE.ShaderMaterial({
+  uniforms:{uT:{value:0},uA:{value:0},uC:{value:new THREE.Color('#ffd23f')}},
+  vertexShader:`varying vec2 vU; void main(){vU = uv*2.0-1.0; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  fragmentShader:`varying vec2 vU; uniform float uT,uA; uniform vec3 uC;
+    void main(){float r = length(vU), an = atan(vU.y,vU.x);
+      float band = smoothstep(0.62,0.7,r)*smoothstep(0.86,0.76,r);
+      float dash = smoothstep(0.15,0.35,sin(an*6.0-uT*4.0));
+      float glow = smoothstep(0.95,0.55,r)*0.25;
+      gl_FragColor = vec4(uC,uA*(band*mix(0.45,1.0,dash)+glow*smoothstep(0.4,0.7,r)));
+      #include <colorspace_fragment>
+    }`,
+  transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+ring.rotation.x = -Math.PI/2; ring.renderOrder = 4; ring.visible = false; scene.add(ring);
+let hiT = null;
+function highlight(t,rdt){
+  const u = ring.material.uniforms; u.uT.value += rdt;
+  if(hiT && hiT!==t && hiT.D.rim){hiT.D.rim.uRim.value = RIM; hiT.D.rim.uRimCol.value.set('#ffcf9e')}
+  hiT = t;
+  u.uA.value += ((t?1:0)-u.uA.value)*Math.min(1,rdt*12);
+  ring.visible = u.uA.value>0.02;
+  if(t){
+    ring.position.set(t.x,0.04,t.z); ring.scale.setScalar(1+Math.sin(u.uT.value*6)*0.04);
+    if(t.D.rim){t.D.rim.uRim.value = 0.9+Math.sin(u.uT.value*8)*0.25; t.D.rim.uRimCol.value.set('#ffd23f')}
+  }
+  // sandália largada no chão: pulsa para ser vista de longe
+  for(const sd of Object.values(sandals)){
+    const so = sd.mesh.userData.sole, show = !sd.holder && sd.mesh.visible && !sd.spot;
+    so.material.emissive.set(so.material.color).multiplyScalar(show ? 0.35+0.35*Math.sin(u.uT.value*5) : 0);
+  }
+}
+// tremida da câmera por trauma: soma e decai; a força é trauma²; em 3D gira, não desloca (não atravessa paredes)
+function shakeCam(c,rdt){
+  if(J.trauma<=0) return;
+  const t = performance.now()/1000, s = J.trauma*J.trauma*(REDUCED?0.3:1);
+  c.rotateX(s*0.05*(Math.sin(t*41.3)*0.6+Math.sin(t*23.7+1.3)*0.4));
+  c.rotateY(s*0.05*(Math.sin(t*37.1+2.1)*0.6+Math.sin(t*19.9)*0.4));
+  c.rotateZ(s*0.07*(Math.sin(t*29.3+0.7)*0.6+Math.sin(t*17.3+2.9)*0.4));
+  J.trauma = Math.max(0,J.trauma-rdt*1.6);
+}
 // pernas com IK: o pé fica parado no chão enquanto apoia (sem deslizar)
 const THIGH = 0.36, SHIN = 0.34, ANKY = 0.062;
 const clampC = v => v<-1 ? -1 : v>1 ? 1 : v;
@@ -1476,14 +1649,24 @@ function animate(dt){
   const scratch = A.act==='scratch' ? aw : 0, tap = A.act==='tap' ? aw : 0, stretch = A.act==='stretch' ? aw : 0;
 
   if(!P.ground && A.wasGround && P.vy>3){
-    A.sq = 1.2; A.sqV = 0; tone(360,660,0,0.12,'sine',0.07); puff(P.x,P.y,P.z,4,0.7);
+    A.sq = 1.2; A.sqV = 0; tone(360,660,0,0.12,'sine',0.07); SFX.whoosh(0.6); puff(P.x,P.y,P.z,4,0.7);
   }
   if(P.ground && !A.wasGround){
     const imp = clamp01(-A.vyPrev/11);
     A.land = Math.max(A.land,imp); A.sq = 1-0.24*imp; A.sqV = 0;
-    if(imp>0.3){puff(P.x,P.y,P.z,8,1.6); tone(150,55,0,0.14,'sine',0.25*imp)}
+    if(imp>0.3){puff(P.x,P.y,P.z,8,1.6); tone(150,55,0,0.14,'sine',0.25*imp); SFX.step(1,1.4)}
+    if(imp>0.6) fx('land',P,true);
   }
   A.wasGround = P.ground; A.vyPrev = P.vy;
+  // passos: um estalo de chinelo por pisada (cada meia passada), poeira quando corre
+  const stN = Math.floor(A.phase/Math.PI);
+  if(stN!==A.stepN){
+    A.stepN = stN;
+    if(P.ground && spd>0.6 && !PL.tug){
+      SFX.step(wR);
+      if(wR>0.4){(stN%2 ? D.legR : D.legL).an.getWorldPosition(wp); puff(wp.x,P.y,wp.z,2,0.45)}
+    }
+  }
   A.land *= Math.exp(-dt*6);
   const sqGoal = P.ground ? 1 : 1+Math.min(0.08,Math.abs(P.vy)*0.012);
   A.sqV += ((sqGoal-A.sq)*220-A.sqV*16)*dt; A.sq += A.sqV*dt;
@@ -1560,11 +1743,6 @@ function animate(dt){
     aim(M.sh,x,0,z,k); aim(M.el,el,0,0,k);
   }
 
-  }
-  const step = Math.floor(A.phase/Math.PI);
-  if(step!==A.step){
-    A.step = step;
-    if(P.ground && wR>0.4){(step%2 ? D.legR : D.legL).an.getWorldPosition(wp); puff(wp.x,P.y,wp.z,2,0.45)}
   }
   updateDust(dt);
   A.fov += (60+7*wR-A.fov)*Math.min(1,dt*4);
@@ -2087,8 +2265,8 @@ function grabSandal(n,sd){
   n.D.armR.hand.add(sd.mesh); sd.mesh.position.set(0,-0.1,0.02); sd.mesh.rotation.set(Math.PI/2,0,0);
   n.carry = sd; n.D.root.add(sd.beam); sd.beam.visible = true;
   n.node = null; n.path = homeEntry(n); n.state = 'carry'; n.spot = null; n.crouch = false;
-  if(n.team==='red'){toast(n.name+' pegou a sua sandália! Alcance antes do Bloco D!'); flash(); siren()}
-  else{toast(n.name+' achou a sandália vermelha! Proteja até o Bloco A!'); cheer()}
+  if(n.team==='red'){toast(n.name+' pegou a sua sandália! Alcance antes do Bloco D!'); flash(); siren(); fx('stolen',n,true)}
+  else{toast(n.name+' achou a sandália vermelha! Proteja até o Bloco A!'); cheer(); fx('pickup',n,false)}
 }
 function returnSandal(sd){
   if(sd.holder && sd.holder!=='player') sd.holder.carry = null;
@@ -2101,8 +2279,8 @@ function botScore(n){
   scene.add(sd.mesh); sd.mesh.position.set(n.x,0,n.z); sd.holder = null;
   score[n.team]++; $(n.team==='blue'?'sb':'sr').textContent = score[n.team];
   n.dance = 2; n.state = 'next'; n.path = [];
-  if(n.team==='blue'){toast('Ponto do Time Azul! '+n.name+' trouxe a vermelha.',true); cheer(); A.cel = 1.8}
-  else{toast('Ponto do Time Vermelho!','red'); tone(392,330,0,0.3,'triangle',0.12); tone(330,262,0.3,0.45,'triangle',0.12)}
+  if(n.team==='blue'){toast('Ponto do Time Azul! '+n.name+' trouxe a vermelha.',true); cheer(); A.cel = 1.8; fx('score',n,true); bump('sb')}
+  else{toast('Ponto do Time Vermelho!','red'); tone(392,330,0,0.3,'triangle',0.12); tone(330,262,0.3,0.45,'triangle',0.12); fx('lose',n,true); bump('sr')}
   match.phase = 'pause'; setTimeout(()=>{if(match.on) newRound()},2800);
 }
 // cadeia
@@ -2115,6 +2293,7 @@ function sendToJail(v,team){
   v.jailed = bid; v.slot = slot; v.jailT = 0;
   if(TEAMS[v.team].rescuer===v) TEAMS[v.team].rescuer = null;
   const [x,z] = jailPos(bid,slot);
+  fx('jail',{x,y:0,z},v.isPlayer);
   if(v.isPlayer){
     Object.assign(P,{x,z,y:0,vx:0,vz:0,vy:0}); flash();
     toast('Você foi para a cadeia do Bloco '+bid+'!','red'); tone(520,260,0,0.3,'square',0.06);
@@ -2127,6 +2306,7 @@ function sendToJail(v,team){
 }
 function freeFromJail(v,msg){
   v.jailed = null; v.slot = -1; v.grace = 3;
+  {const q = v.isPlayer ? P : v; fx('free',{x:q.x,y:0,z:q.z},v.isPlayer)}
   if(!v.isPlayer){v.state = v.role==='def' ? 'patrol' : 'next'; v.node = null; v.path = []; v.wait = 0}
   if(offer && offer.n===v) closeOffer(false);
   if(msg) toast(msg);
@@ -2185,6 +2365,8 @@ function ropeAt(r,u){
 // pego dentro do bloco do adversário: vai direto para a cadeia, sem cabo de guerra
 function grab(catcher,target){
   if(catcher.isPlayer) A.lunge = 0.35; else catcher.lunge = 0.35;
+  const tp = target.isPlayer ? P : target;
+  fx('grab',{x:tp.x,y:tp.y||0,z:tp.z},catcher.isPlayer||target.isPlayer,TEAMS[catcher.team].color);
   if(target.isPlayer) A.scared = 0.7; else target.scared = 0.7;
   if(territory(TEAMS[catcher.team].base,target.x,target.z)){
     catcher.grace = 1;
@@ -2208,7 +2390,7 @@ function startTug(x,y){
 function tugTap(){
   const g = PL.tug; if(!g) return;
   g.pp += 1/6; g.go.blue = false;
-  tone(420+Math.random()*120,380,0,0.05,'square',0.04);
+  tone(420+Math.random()*120,380,0,0.05,'square',0.04); fx('tugTap',P,true);
 }
 function letGo(){
   const g = PL.tug; if(!g) return;
@@ -2233,6 +2415,7 @@ function endTug(g,winTeam){
   const win = winTeam==='blue' ? g.a : g.b, lose = win===g.a ? g.b : g.a;
   const c = ropeAt(g.r,g.u);
   win.x = c.x; win.z = c.z; win.grace = 1.5;
+  fx('tugWin',{x:c.x,y:0,z:c.z},g.a.isPlayer||g.b.isPlayer,TEAMS[winTeam].color);
   for(const n of [g.a,g.b]) if(!n.isPlayer){
     n.pull = false; n.node = null; n.target = null; n.spd = 0;
     n.path = n.carry ? homeEntry(n) : []; n.state = n.carry ? 'carry' : n.role==='def' ? 'patrol' : 'next';
@@ -2588,9 +2771,9 @@ touch.addEventListener('pointercancel',release);
 touch.addEventListener('wheel',e=>{camD = Math.min(14,Math.max(3,camD*Math.exp(e.deltaY*0.001)))},{passive:true});
 const runBtn = $('run');
 let runLock = false;
-runBtn.addEventListener('pointerdown',e=>{e.preventDefault();runLock = !runLock;runBtn.setAttribute('aria-pressed',String(runLock));firstInput()});
+runBtn.addEventListener('pointerdown',e=>{e.preventDefault();runLock = !runLock;runBtn.setAttribute('aria-pressed',String(runLock));firstInput();SFX.click(runLock?1400:1000)});
 $('jump').addEventListener('pointerdown',e=>{e.preventDefault();jumpBuf = 0.15;firstInput()});
-$('act').addEventListener('pointerdown',e=>{e.preventDefault();firstInput();act()});
+$('act').addEventListener('pointerdown',e=>{e.preventDefault();firstInput();SFX.click(1700);act()});
 $('solta').addEventListener('pointerdown',e=>{e.preventDefault(); e.stopPropagation(); letGo()});
 let hinted = false;
 function firstInput(){audio(); hinted = true}
@@ -2615,7 +2798,9 @@ const ray = new THREE.Raycaster(), head = new THREE.Vector3(), dir = new THREE.V
 let focusY = P.y+1.45;
 const clock = new THREE.Clock();
 function frame(){
-  const dt = Math.min(clock.getDelta(),0.05);
+  const rdt = Math.min(clock.getDelta(),0.05);
+  // hit-stop: o mundo quase para por um instante no impacto; a câmera continua tremendo
+  let dt = rdt; if(J.stop>0){J.stop -= rdt; dt = rdt*0.06}
 
   const free = canMove();
   let ix = free ? joy.vx : 0, iy = free ? joy.vy : 0;
@@ -2663,6 +2848,7 @@ function frame(){
   near = null; searchSpot = null;
   hideAt = match.on && match.phase==='hide' && hold ? nearestHideSpot() : null;
   grabT = performance.now()<actLock ? null : grabTarget();
+  highlight(grabT,rdt);
   if(match.on && match.phase==='play' && !carrying && !busy && !PL.jailed && !PL.tug){
     const r = sandals.red, b = sandals.blue;
     if(!r.holder && r.mesh.visible && Math.hypot(r.mesh.position.x-P.x,r.mesh.position.z-P.z)<1.3 && Math.abs(r.mesh.position.y-P.y)<1.2) near = r;
@@ -2688,6 +2874,9 @@ function frame(){
   cam.position.copy(head).addScaledVector(dir,d);
   if(cam.position.y<0.3) cam.position.y = 0.3;
   cam.lookAt(head);
+  shakeCam(cam,rdt);
+  updateJuice(dt);
+  pMat.uniforms.uScale.value = renderer.domElement.height/(2*Math.tan(cam.fov*Math.PI/360));
 
   sun.target.position.set(P.x,0,P.z);
   sun.position.copy(sun.target.position).addScaledVector(SUN_DIR,140);
